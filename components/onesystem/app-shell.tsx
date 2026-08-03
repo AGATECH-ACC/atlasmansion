@@ -1,0 +1,353 @@
+import type { CSSProperties, ReactNode } from "react";
+import Link from "next/link";
+import {
+  RiArrowRightSLine,
+  RiBankCardLine,
+  RiBookOpenLine,
+  RiBuilding2Line,
+  RiDashboardLine,
+  RiFileList3Line,
+  RiFolder3Line,
+  RiGroupLine,
+  RiMegaphoneLine,
+  RiSettings3Line,
+  RiShoppingBasket2Line,
+  RiStore2Line
+} from "@remixicon/react";
+
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator
+} from "@/components/ui/breadcrumb";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger
+} from "@/components/ui/sidebar";
+import { AuthSessionControl } from "@/components/onesystem/auth-session-control";
+import { LiveSupabaseAuthGate } from "@/components/onesystem/live-supabase-auth-gate";
+import { activeClient, navItems } from "@/data/onesystem";
+import { DeleteConfirmationHost } from "@/lib/onesystem/delete-confirmation";
+
+const moduleChildren: Record<string, Array<{ href: string; label: string }>> = {
+  "/": [
+    { href: "/company-dashboard", label: "Company Dashboard" },
+    { href: "/", label: "Owner cockpit" }
+  ],
+  "/sales": [
+    { href: "/sales", label: "Daily Sales Input" },
+    { href: "/crm", label: "People CRM" },
+    { href: "/product", label: "Product Catalog" },
+    { href: "/catering", label: "Catering pipeline" }
+  ],
+  "/operations": [{ href: "/operations", label: "Production board" }],
+  "/finance": [
+    { href: "/finance", label: "Finance dashboard" },
+    { href: "/finance/expenses", label: "Expenses" },
+    { href: "/supplier", label: "Supplier Management" },
+    { href: "/finance/month-close", label: "Month close" }
+  ],
+  "/marketing": [{ href: "/marketing", label: "Campaigns" }],
+  "/hr": [{ href: "/hr", label: "Team access" }],
+  "/wiki": [{ href: "/wiki", label: "Business wiki" }],
+  "/documents": [{ href: "/documents", label: "Document register" }],
+  "/settings": [{ href: "/settings", label: "Client profile" }]
+};
+
+const navGroups = [
+  { key: "department", label: "Departments" },
+  { key: "system", label: "System" }
+] as const;
+
+const sidebarLinkClass =
+  "flex h-9 w-full cursor-pointer list-none items-center gap-2 overflow-hidden rounded-lg px-3 py-2 text-left text-sm outline-hidden transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&::-webkit-details-marker]:hidden [&_svg]:size-4 [&_svg]:shrink-0 [&>span:nth-child(2)]:truncate";
+
+const sidebarSubLinkClass =
+  "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sm text-sidebar-foreground outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&>span:last-child]:truncate";
+
+const sidebarActiveClass = "bg-sidebar-accent font-medium text-sidebar-accent-foreground";
+
+const moduleIcons = {
+  "/": RiDashboardLine,
+  "/sales": RiStore2Line,
+  "/operations": RiShoppingBasket2Line,
+  "/finance": RiBankCardLine,
+  "/marketing": RiMegaphoneLine,
+  "/hr": RiGroupLine,
+  "/documents": RiFileList3Line,
+  "/wiki": RiBookOpenLine,
+  "/settings": RiSettings3Line
+};
+
+function isActiveNavItem(itemHref: string, activeHref: string) {
+  const children = moduleChildren[itemHref] ?? [];
+
+  if (children.some((child) => isActiveChildItem(child.href, activeHref))) {
+    return true;
+  }
+
+  if (itemHref === "/") {
+    return activeHref === "/";
+  }
+
+  return activeHref === itemHref || activeHref.startsWith(`${itemHref}/`);
+}
+
+function isActiveChildItem(itemHref: string, activeHref: string) {
+  if (itemHref === "/") {
+    return activeHref === "/";
+  }
+
+  if (itemHref === "/catering" || itemHref === "/crm" || itemHref === "/product") {
+    return activeHref === itemHref || activeHref.startsWith(`${itemHref}/`);
+  }
+
+  return activeHref === itemHref;
+}
+
+function getCurrentSection(activeHref: string) {
+  const activeModule = navItems.find((item) => isActiveNavItem(item.href, activeHref));
+
+  if (activeModule) {
+    const child = moduleChildren[activeModule.href]?.find((childItem) => isActiveChildItem(childItem.href, activeHref));
+
+    if (child) {
+      return child.label;
+    }
+
+    return activeModule.label;
+  }
+
+  return "Workspace";
+}
+
+function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: string }) {
+  return (
+    <Sidebar collapsible="offcanvas" variant="inset">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <Link
+              className="flex min-h-14 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm outline-hidden transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              href="/"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
+                A
+              </span>
+              <span className="grid min-w-0 flex-1 text-left leading-tight">
+                <span className="truncate font-semibold">{activeClient.businessName}</span>
+                <span className="truncate text-xs text-muted-foreground">{eyebrow}</span>
+              </span>
+            </Link>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        {navGroups.map((group) => {
+          const items = navItems.filter((item) => (item.group ?? "department") === group.key);
+
+          if (!items.length) {
+            return null;
+          }
+
+          return (
+            <SidebarGroup key={group.key}>
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {items.map((item) => {
+                    const Icon = moduleIcons[item.href as keyof typeof moduleIcons] ?? RiFolder3Line;
+                    const active = isActiveNavItem(item.href, activeHref);
+                    const children = moduleChildren[item.href] ?? [{ href: item.href, label: item.label }];
+
+                    return (
+                      <SidebarMenuItem key={item.href}>
+                        <details className="group/module" open={active}>
+                          <summary className={`${sidebarLinkClass} ${active ? sidebarActiveClass : ""}`}>
+                            <Icon />
+                            <span>{item.label}</span>
+                            <RiArrowRightSLine className="ml-auto transition-transform group-open/module:rotate-90" />
+                          </summary>
+                          <SidebarMenuSub>
+                            {children.map((child) => {
+                              const childActive = active && isActiveChildItem(child.href, activeHref);
+
+                              return (
+                                <SidebarMenuSubItem key={`${item.href}-${child.href}-${child.label}`}>
+                                  <Link
+                                    className={`${sidebarSubLinkClass} ${childActive ? sidebarActiveClass : ""}`}
+                                    href={child.href}
+                                  >
+                                    <span>{child.label}</span>
+                                  </Link>
+                                </SidebarMenuSubItem>
+                              );
+                            })}
+                          </SidebarMenuSub>
+                        </details>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          );
+        })}
+      </SidebarContent>
+      <SidebarFooter>
+        <AuthSessionControl />
+        <div className="rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-3 text-xs text-sidebar-foreground/75">
+          <div className="mb-2 flex items-center gap-2 font-medium text-sidebar-foreground">
+            <RiBuilding2Line />
+            <span>{activeClient.brandShortName} workspace</span>
+          </div>
+          <p>{activeClient.copy.sidebarDescription}</p>
+        </div>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+}
+
+export function OneSystemShell({
+  title,
+  description,
+  children,
+  eyebrow = activeClient.platformName,
+  activeHref = "/"
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  eyebrow?: string;
+  activeHref?: string;
+}) {
+  const section = getCurrentSection(activeHref);
+
+  return (
+    <SidebarProvider
+      style={
+        {
+          "--sidebar-width": "18rem",
+          "--header-height": "3.5rem"
+        } as CSSProperties
+      }
+    >
+      <DeleteConfirmationHost />
+      <AtlasSidebar activeHref={activeHref} eyebrow={eyebrow} />
+      <SidebarInset className="min-h-svh overflow-hidden bg-[#eef0ef]">
+        <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur sm:px-6">
+          <SidebarTrigger className="-ml-1" />
+          <Separator className="mr-2 data-vertical:h-4" orientation="vertical" />
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <span className="hidden sm:inline">{activeClient.businessName}</span>
+                <span className="sm:hidden">{activeClient.brandShortName}</span>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{section}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6 [&>*]:shrink-0">
+          <Card className="rounded-[1.75rem]">
+            <CardHeader>
+              <div>
+                <Badge className="mb-4 w-fit">{eyebrow}</Badge>
+                <CardTitle className="text-3xl font-semibold tracking-tight sm:text-5xl">{title}</CardTitle>
+                <CardDescription className="mt-3 max-w-3xl text-base">{description}</CardDescription>
+              </div>
+            </CardHeader>
+          </Card>
+          <LiveSupabaseAuthGate>{children}</LiveSupabaseAuthGate>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+export function MetricCard({
+  label,
+  value,
+  detail,
+  tone = "default"
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  tone?: "default" | "good" | "warn" | "danger";
+}) {
+  const toneClass = {
+    default: "",
+    good: "text-emerald-600",
+    warn: "text-amber-700",
+    danger: "text-destructive"
+  }[tone];
+
+  return (
+    <Card className="rounded-[1.75rem]">
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className={`text-3xl font-semibold ${toneClass}`}>{value}</CardTitle>
+        <CardDescription>{detail}</CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
+export function StatusList({
+  title,
+  description,
+  items
+}: {
+  title: string;
+  description: string;
+  items: Array<{ label: string; value: string; detail?: string }>;
+}) {
+  return (
+    <Card className="rounded-[1.75rem]">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {items.map((item) => (
+          <div className="rounded-2xl bg-muted/50 p-4" key={item.label}>
+            <div className="flex items-center justify-between gap-4">
+              <span className="font-medium">{item.label}</span>
+              <span className="font-semibold">{item.value}</span>
+            </div>
+            {item.detail ? <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p> : null}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

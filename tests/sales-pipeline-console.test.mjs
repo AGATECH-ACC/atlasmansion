@@ -1,0 +1,195 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+
+const consoleSource = () => fs.readFileSync("components/onesystem/daily-sales-input-console.tsx", "utf8");
+const pageSource = () => fs.readFileSync("app/(dashboard)/sales/page.tsx", "utf8");
+const dbTypesSource = () => fs.readFileSync("lib/db/types.ts", "utf8");
+const schemaSource = () => fs.readFileSync("supabase/schema.sql", "utf8");
+
+test("Sales page uses the FeedMe daily sales input console", () => {
+  const source = pageSource();
+
+  assert.equal(source.includes("DailySalesInputConsole"), true);
+  assert.equal(source.includes("Daily Sales Input"), true);
+  assert.equal(source.includes("Phase 1 daily habit"), true);
+  assert.equal(source.includes("SalesPipelineConsole"), false);
+  assert.equal(source.includes("cateringJobs.map"), false);
+  assert.equal(source.includes("ErpRouteConsole"), false);
+});
+
+test("Daily sales input console focuses phase one on FeedMe daily sales only", () => {
+  const source = consoleSource();
+
+	for (const token of [
+	  "Daily Sales Input",
+	  "Daily Sales Dashboard",
+	  "Show all Daily Sales records, or choose a month to review",
+	  "periodFilter",
+	  "monthOptions",
+	  "monthLabel",
+	  "Daily sales period filter",
+	  "Month filter",
+	  "All records",
+	  "Atlantis FeedMe Daily Sales",
+	  "Save manual",
+	  "Daily record listing",
+	  "Upload FeedMe report",
+	  "feedme-import-dialog",
+	  "openImportDialog",
+	  "resetImportDialogState",
+	  "Upload FeedMe Report",
+	  "Stage batch",
+	  "Batch / Action",
+	  "RiEyeLine",
+	  "View daily sales details",
+	  "Daily Sales Details",
+	  "selectedDailyRow",
+	  "Payment Breakdown",
+	  "Source & Batch",
+	  "RiDeleteBinLine",
+	  "Approve",
+	  "approveDailySalesRow",
+	  "feedme_daily_sales_approved",
+	  "deleteDailySalesRow",
+	  "Refresh",
+	  "Search daily sales",
+	  "Manual fallback allowed",
+	  "feedme_daily_sales",
+	  "import_batches",
+	  "import_rows",
+	  "validation_errors",
+	  "upsertSupabaseErpRecord",
+	  "logSupabaseErpRecordAction",
+    "Upload complete",
+    "This report date already exists",
+    "Delete the old sales record",
+    "duplicateReport",
+    "No live daily sales records in Supabase.",
+    "xl:hidden",
+    "xl:block",
+    "min-w-[1120px]",
+    "table-fixed",
+    "break-all"
+  ]) {
+    assert.equal(source.includes(token), true, `${token} should be present`);
+  }
+
+  for (const token of [
+    "Event Sales",
+    "Atlantis Event Sales",
+    "Atlas Event Sales",
+    "Customer source",
+    "Save event",
+    "deleteEventSale",
+    "EVENT_SALES_STORAGE_KEY",
+    "atlantisEventShare",
+    "atlasEventShare",
+    "localStorage",
+    "seedDailySalesRows",
+    "saveLocalErpRecords",
+    "loadLocalProductCatalog",
+    "DAILY_SALES_STORAGE_KEY",
+    "IMPORT_BATCHES_STORAGE_KEY",
+    "IMPORT_ROWS_STORAGE_KEY",
+    "PRODUCT_SALES_LINES_STORAGE_KEY",
+    "FeedMe sample",
+    "removeStoredProductRowsForDailySale"
+  ]) {
+    assert.equal(source.includes(token), false, `${token} should not be present on Daily Sales`);
+  }
+
+  assert.equal(source.includes('href="/finance/imports"'), false, "FeedMe upload actions should open in-page staging, not route away");
+  assert.equal(source.includes("ImportCleanupConsole"), false, "FeedMe modal should stay simple and not embed the full import console");
+});
+
+test("Daily sales input console loads FeedMe rows from Supabase and import staging", () => {
+  const source = consoleSource();
+
+	for (const token of [
+	  ".from(\"feedme_daily_sales\")",
+	  ".from(\"feedme_daily_sales\").delete().eq(\"id\", row.remoteId)",
+	  ".from(\"outlets\")",
+	  ".order(\"date\"",
+	  "rowFromRemoteSale",
+	  "salesSummaryRecord",
+	  "FEEDME-DAILY-SALES",
+	  "paymentTotal",
+	  "varianceRows",
+	  "SALES_SOURCE_TABLES",
+	  "Live Supabase:",
+	  "No local sales fallback is enabled.",
+	  ".upsert({",
+	  "feedme_daily_sales_deleted",
+	  "Manual Atlantis daily sales saved to Supabase."
+  ]) {
+    assert.equal(source.includes(token), true, `${token} should be present`);
+  }
+});
+
+test("Daily sales input console accepts FeedMe product sales XLSX and reconciles product catalog", () => {
+  const source = consoleSource();
+
+  for (const token of [
+    "parseFeedMeProductSalesWorkbook",
+    "xlsx",
+    "ProductSalesReportSummary",
+    "productDisplayName",
+    "Upload FeedMe report",
+    ".xlsx,.xls",
+    "feedme-report-file-input",
+    "FeedMe Product Sales XLSX",
+    "StoredProductSalesLine",
+    "matchedProductId",
+    "Product item rows",
+    "Product Catalog link",
+    "Each product row will be stored with its catalog product link",
+    "Catalog tally ok",
+    "Needs product setup",
+    "Total mismatch",
+    "Line total",
+    "Fix unmatched products in Product Catalog before staging",
+    "Fix the FeedMe workbook total mismatch before staging this report",
+    "All uploaded products match active Product Catalog items",
+    "Nett total",
+    "feedme_product_sales_lines",
+    ".from(\"imported_files\")",
+    ".from(\"import_batches\")",
+    ".from(\"import_rows\")",
+    "Saving FeedMe file, batch, product rows and daily total to Supabase"
+  ]) {
+    assert.equal(source.includes(token), true, `${token} should be present`);
+  }
+});
+
+test("Database types include concrete FeedMe sales and import tables used by the sales GUI", () => {
+  const source = dbTypesSource();
+  const schema = schemaSource();
+
+  for (const token of [
+    "export type FeedMeDailySale",
+    "export type FeedMeProductSalesLine",
+    "export type Outlet",
+    "export type ImportBatch",
+    "export type ImportRow",
+    "export type ImportedFile",
+    "export type ValidationError",
+    "feedme_daily_sales: Table<FeedMeDailySale>",
+    "feedme_product_sales_lines: Table<FeedMeProductSalesLine>",
+    "outlets: Table<Outlet>",
+    "imported_files: Table<ImportedFile>",
+    "import_batches: Table<ImportBatch>",
+    "import_rows: Table<ImportRow>",
+    "validation_errors: Table<ValidationError>"
+  ]) {
+    assert.equal(source.includes(token), true, `${token} should be present`);
+  }
+
+  for (const token of [
+    "create table if not exists feedme_product_sales_lines",
+    "product_id uuid references products(id)",
+    "alter table feedme_product_sales_lines enable row level security"
+  ]) {
+    assert.equal(schema.includes(token), true, `${token} should be present`);
+  }
+});

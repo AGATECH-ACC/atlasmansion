@@ -1,0 +1,22 @@
+# dependencies
+/node_modules
+
+# Next.js build output
+/.next
+/out
+/build
+
+# local environment files
+.env*
+!.env.example
+
+# Vercel project metadata
+.vercel
+
+# TypeScript and test output
+*.tsbuildinfo
+/coverage
+
+# logs and operating-system files
+*.log
+.DS_Store
