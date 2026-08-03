@@ -31,13 +31,14 @@ test("ERP shell exposes session state and sign-out control", () => {
   assert.match(authControlSource, /href="\/login"/);
 });
 
-test("ERP shell blocks editable workspaces until Supabase Auth is active", () => {
+test("ERP shell redirects unsigned visitors to login and blocks editable workspaces", () => {
   assert.match(authGateSource, /data-testid="live-supabase-auth-gate"/);
   assert.match(authGateSource, /getSession/);
   assert.match(authGateSource, /onAuthStateChange/);
-  assert.match(authGateSource, /Live Supabase sign-in required/);
+  assert.match(authGateSource, /useRouter/);
+  assert.match(authGateSource, /router\.replace\("\/login"\)/);
+  assert.match(authGateSource, /Opening sign-in/);
   assert.match(authGateSource, /Local-only ERP edits are disabled/);
-  assert.match(authGateSource, /href="\/login"/);
   assert.match(shellSource, /<LiveSupabaseAuthGate>\{children\}<\/LiveSupabaseAuthGate>/);
 });
 

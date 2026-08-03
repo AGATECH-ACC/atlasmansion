@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { RiLoginCircleLine } from "@remixicon/react";
+import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 
-import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { createBrowserSupabaseClient, hasBrowserSupabaseEnv } from "@/lib/supabase/browser";
 
 export function LiveSupabaseAuthGate({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const supabaseReady = hasBrowserSupabaseEnv();
@@ -22,25 +21,35 @@ export function LiveSupabaseAuthGate({ children }: { children: ReactNode }) {
     }
 
     supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
+      const nextSession = data.session ?? null;
+
+      setSession(nextSession);
       setReady(true);
+
+      if (!nextSession) {
+        router.replace("/login");
+      }
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setReady(true);
+
+      if (!nextSession) {
+        router.replace("/login");
+      }
     });
 
     return () => listener.subscription.unsubscribe();
-  }, []);
+  }, [router]);
 
   if (supabaseReady && ready && session) {
     return <>{children}</>;
   }
 
-  const title = supabaseReady ? "Live Supabase sign-in required" : "Supabase environment required";
+  const title = supabaseReady ? "Opening sign-in" : "Supabase environment required";
   const description = supabaseReady
-    ? "Sign in before opening ERP workspaces so every edit, delete and dashboard total comes from the live Supabase database."
+    ? "Redirecting to the secure sign-in page before loading the ERP workspace."
     : "Set the Supabase URL and public anon or publishable key before using the ERP workspaces. Local-only ERP edits are disabled for production data integrity.";
 
   return (
@@ -52,14 +61,6 @@ export function LiveSupabaseAuthGate({ children }: { children: ReactNode }) {
             {ready ? description : "Verifying the current browser session before loading editable business data."}
           </CardDescription>
         </div>
-        {supabaseReady ? (
-          <Button asChild className="w-fit">
-            <Link href="/login">
-              <RiLoginCircleLine data-icon="inline-start" />
-              Sign in
-            </Link>
-          </Button>
-        ) : null}
       </CardHeader>
     </Card>
   );
