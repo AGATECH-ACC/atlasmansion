@@ -7,16 +7,22 @@ import {
   RiDeleteBinLine,
   RiEyeLine,
   RiFileList3Line,
-  RiRefreshLine,
   RiShieldCheckLine,
   RiUploadCloud2Line
 } from "@remixicon/react";
+import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
 import { FormDialog } from "@/components/onesystem/form-dialog";
 import { MetricCard } from "@/components/onesystem/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig
+} from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -117,6 +123,13 @@ type ProductSalesReportSummary = {
 
 const SALES_ROUTE = "/sales";
 const SALES_SOURCE_TABLES = ["feedme_daily_sales", "feedme_product_sales_lines", "outlets", "imported_files", "import_batches", "import_rows", "validation_errors"];
+const ATLANTIS_OUTLET_NAME = "Atlantis";
+const monthlySalesChartConfig = {
+  sales: {
+    label: "Daily sales",
+    color: "var(--primary)"
+  }
+} satisfies ChartConfig;
 
 function money(value: number) {
   return new Intl.NumberFormat("en-MY", {
@@ -142,10 +155,6 @@ function displayMoney(value: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(value);
-}
-
-function todayIso() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
 }
 
 function normalizeProductToken(value: string) {
@@ -428,7 +437,7 @@ function salesSummaryRecord(rows: DailySalesRow[]): EditableErpRecord {
     owner: "Finance",
     nextAction: "Import FeedMe email report",
     editableBy: "Import workflow",
-    lockState: "Manual fallback allowed",
+    lockState: "FeedMe upload required",
     amount: money(totalRevenue),
     updatedAt: new Date().toISOString(),
     source: "admin"
@@ -458,15 +467,13 @@ function NativeSelect({
   );
 }
 
-function rowFromRemoteSale(row: FeedMeDailySale, outletById: Map<string, Outlet>): DailySalesRow {
-  const outlet = outletById.get(row.outlet_id);
-
+function rowFromRemoteSale(row: FeedMeDailySale): DailySalesRow {
   return {
     id: row.id,
     remoteId: row.id,
     outletId: row.outlet_id,
     date: row.date,
-    outletName: outlet?.name ?? "Unmapped outlet",
+    outletName: ATLANTIS_OUTLET_NAME,
     totalSales: Number(row.total_sales ?? 0),
     cash: Number(row.cash ?? 0),
     card: Number(row.card ?? 0),
@@ -509,7 +516,7 @@ async function loadAtlantisOutlet(client: BrowserSupabaseClient) {
     .maybeSingle();
 
   if (companyError || !company) {
-    throw new Error(companyError?.message ?? "Atlantis company is missing from Supabase.");
+    throw new Error(companyError?.message ?? "Atlantis company is missing from live data.");
   }
 
   const { data: outlet, error: outletError } = await client
@@ -522,7 +529,7 @@ async function loadAtlantisOutlet(client: BrowserSupabaseClient) {
     .maybeSingle();
 
   if (outletError || !outlet) {
-    throw new Error(outletError?.message ?? "No active Atlantis outlet exists in Supabase.");
+    throw new Error(outletError?.message ?? "No active Atlantis outlet exists in live data.");
   }
 
   return outlet as Outlet;
@@ -533,7 +540,6 @@ export function DailySalesInputConsole() {
   const [query, setQuery] = useState("");
   const [outletFilter, setOutletFilter] = useState("All");
   const [periodFilter, setPeriodFilter] = useState("All");
-  const [manualDailyDraft, setManualDailyDraft] = useState({ date: todayIso(), amount: "" });
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [uploadComplete, setUploadComplete] = useState<SimpleImportBatch | null>(null);
   const [csvText, setCsvText] = useState("");
@@ -542,7 +548,7 @@ export function DailySalesInputConsole() {
   const [fileName, setFileName] = useState("feedme-upload.xlsx");
   const [fileInputKey, setFileInputKey] = useState(0);
   const [importStatus, setImportStatus] = useState("Upload a FeedMe XLSX product sales report.");
-  const [syncStatus, setSyncStatus] = useState(hasBrowserSupabaseEnv() ? "Loading live Supabase daily sales" : "Supabase environment required");
+  const [syncStatus, setSyncStatus] = useState(hasBrowserSupabaseEnv() ? "Loading daily sales" : "Live data connection required");
   const [selectedDailyRow, setSelectedDailyRow] = useState<DailySalesRow | null>(null);
   const [selectedImportBatch, setSelectedImportBatch] = useState<SimpleImportBatch | null>(null);
   const [selectedProductLines, setSelectedProductLines] = useState<StoredProductSalesLine[]>([]);
@@ -557,7 +563,7 @@ export function DailySalesInputConsole() {
     if (!supabase) {
       setRows([]);
       setProductCatalog([]);
-      setSyncStatus("Supabase environment required. No local sales fallback is enabled.");
+      setSyncStatus("Live data connection required. No local sales fallback is enabled.");
       return;
     }
 
@@ -566,32 +572,30 @@ export function DailySalesInputConsole() {
     if (!session) {
       setRows([]);
       setProductCatalog([]);
-      setSyncStatus("Sign in to load live Supabase daily sales.");
+      setSyncStatus("Sign in to load daily sales.");
       return;
     }
 
-    const [salesResult, outletResult, productResult, categoryResult] = await Promise.all([
+    const [salesResult, productResult, categoryResult] = await Promise.all([
       supabase.from("feedme_daily_sales").select("*").order("date", { ascending: false }).limit(120),
-      supabase.from("outlets").select("*"),
       supabase.from("products").select("*").order("name", { ascending: true }),
       supabase.from("product_categories").select("*")
     ]);
 
-    if (salesResult.error || outletResult.error || productResult.error || categoryResult.error) {
+    if (salesResult.error || productResult.error || categoryResult.error) {
       setRows([]);
       setProductCatalog([]);
-      setSyncStatus(`Live Supabase data not loaded. ${salesResult.error?.message ?? outletResult.error?.message ?? productResult.error?.message ?? categoryResult.error?.message}`);
+      setSyncStatus(`Live sales data not loaded. ${salesResult.error?.message ?? productResult.error?.message ?? categoryResult.error?.message}`);
       return;
     }
 
-    const outletById = new Map((outletResult.data ?? []).map((outlet) => [outlet.id, outlet]));
-    const remoteRows = (salesResult.data ?? []).map((row) => rowFromRemoteSale(row, outletById));
+    const remoteRows = (salesResult.data ?? []).map(rowFromRemoteSale);
     const categoryById = new Map((categoryResult.data ?? []).map((category: ProductCategory) => [category.id, category.name]));
     const remoteProducts = (productResult.data ?? []).map((product: Product) => productFromRemote(product, categoryById));
 
     setRows(remoteRows);
     setProductCatalog(remoteProducts);
-    setSyncStatus(`Live Supabase: ${remoteRows.length} daily sales record${remoteRows.length === 1 ? "" : "s"}.`);
+    setSyncStatus(`Live data: ${remoteRows.length} daily sales record${remoteRows.length === 1 ? "" : "s"}.`);
   }
 
   useEffect(() => {
@@ -656,7 +660,7 @@ export function DailySalesInputConsole() {
     const session = supabase ? await getSupabaseSession(supabase) : null;
 
     if (!supabase || !session || !row.remoteId) {
-      setSyncStatus("Live Supabase row details require an authenticated remote record.");
+      setSyncStatus("Live row details require an authenticated record.");
       return;
     }
 
@@ -667,7 +671,7 @@ export function DailySalesInputConsole() {
       .order("source_row_number", { ascending: true });
 
     if (lineError) {
-      setSyncStatus(`Product lines not loaded from Supabase: ${lineError.message}`);
+      setSyncStatus(`Product lines not loaded: ${lineError.message}`);
       return;
     }
 
@@ -682,7 +686,7 @@ export function DailySalesInputConsole() {
         .maybeSingle();
 
       if (error) {
-        setSyncStatus(`Import batch not loaded from Supabase: ${error.message}`);
+        setSyncStatus(`Import batch not loaded: ${error.message}`);
         return;
       }
 
@@ -696,7 +700,7 @@ export function DailySalesInputConsole() {
           .maybeSingle();
 
         if (fileError) {
-          setSyncStatus(`Imported file metadata not loaded from Supabase: ${fileError.message}`);
+          setSyncStatus(`Imported file metadata not loaded: ${fileError.message}`);
           return;
         }
 
@@ -800,11 +804,11 @@ export function DailySalesInputConsole() {
     const session = supabase ? await getSupabaseSession(supabase) : null;
 
     if (!supabase || !session) {
-      setImportStatus("Sign in to save this FeedMe import to Supabase.");
+      setImportStatus("Sign in to save this FeedMe import.");
       return;
     }
 
-    setImportStatus("Saving FeedMe file, batch, product rows and daily total to Supabase...");
+    setImportStatus("Saving FeedMe file, batch, product rows and daily total...");
 
     let createdFileId: string | null = null;
     let createdBatchId: string | null = null;
@@ -906,7 +910,7 @@ export function DailySalesInputConsole() {
 
       if (productLineError) throw new Error(productLineError.message);
 
-      const pendingRow = rowFromRemoteSale(dailySale, new Map([[outlet.id, outlet]]));
+      const pendingRow = rowFromRemoteSale(dailySale);
       const nextDailyRows = [pendingRow, ...rows.filter((row) => row.id !== pendingRow.id)];
       const nextBatch: SimpleImportBatch = {
         id: batch.id,
@@ -919,7 +923,7 @@ export function DailySalesInputConsole() {
       };
 
       persistDailyRows(nextDailyRows);
-      setImportStatus(`${nextBatch.totalRows} rows saved to Supabase. ${nextBatch.acceptedRows} accepted, ${nextBatch.rejectedRows} need review.`);
+      setImportStatus(`${nextBatch.totalRows} rows saved. ${nextBatch.acceptedRows} accepted, ${nextBatch.rejectedRows} need review.`);
       setUploadComplete(nextBatch);
       setCsvText("");
       setProductSalesSummary(null);
@@ -930,12 +934,12 @@ export function DailySalesInputConsole() {
       if (erpResult.ok) {
         await logSupabaseErpRecordAction(supabase, SALES_ROUTE, "feedme_daily_sales_imported", record, SALES_SOURCE_TABLES);
       }
-      setSyncStatus(`Live Supabase: ${nextDailyRows.length} daily sales record${nextDailyRows.length === 1 ? "" : "s"}.`);
+      setSyncStatus(`Live data: ${nextDailyRows.length} daily sales record${nextDailyRows.length === 1 ? "" : "s"}.`);
     } catch (error) {
       if (createdSaleId) await supabase.from("feedme_daily_sales").delete().eq("id", createdSaleId);
       if (createdBatchId) await supabase.from("import_batches").delete().eq("id", createdBatchId);
       if (createdFileId) await supabase.from("imported_files").delete().eq("id", createdFileId);
-      setImportStatus(`FeedMe import not saved to Supabase: ${error instanceof Error ? error.message : "Unknown error"}`);
+      setImportStatus(`FeedMe import not saved: ${error instanceof Error ? error.message : "Unknown error"}`);
     }
   }
 
@@ -957,7 +961,7 @@ export function DailySalesInputConsole() {
     const session = supabase ? await getSupabaseSession(supabase) : null;
 
     if (!supabase || !session || !row.remoteId) {
-      setSyncStatus("Daily sales record not approved. A live Supabase row and session are required.");
+      setSyncStatus("Daily sales record not approved. A live record and signed-in session are required.");
       return;
     }
 
@@ -967,7 +971,7 @@ export function DailySalesInputConsole() {
       .eq("id", row.remoteId);
 
     if (error) {
-      setSyncStatus(`Daily sales record not approved. Supabase feedme_daily_sales update failed: ${error.message}`);
+      setSyncStatus(`Daily sales record not approved. Live update failed: ${error.message}`);
       return;
     }
 
@@ -978,7 +982,7 @@ export function DailySalesInputConsole() {
         .eq("id", row.importBatchId);
 
       if (batchError) {
-        setSyncStatus(`Daily sale approved, but its Supabase import batch was not updated: ${batchError.message}`);
+        setSyncStatus(`Daily sale approved, but its import batch was not updated: ${batchError.message}`);
         return;
       }
     }
@@ -991,7 +995,7 @@ export function DailySalesInputConsole() {
       await logSupabaseErpRecordAction(supabase, SALES_ROUTE, "feedme_daily_sales_approved", record, SALES_SOURCE_TABLES);
     }
 
-    setSyncStatus("Daily sales record approved in Supabase.");
+    setSyncStatus("Daily sales record approved.");
   }
 
   async function deleteDailySalesRow(row: DailySalesRow) {
@@ -1003,14 +1007,14 @@ export function DailySalesInputConsole() {
     const session = supabase ? await getSupabaseSession(supabase) : null;
 
     if (!supabase || !session || !row.remoteId) {
-      setSyncStatus("Daily sales record not deleted. A live Supabase row and session are required.");
+      setSyncStatus("Daily sales record not deleted. A live record and signed-in session are required.");
       return;
     }
 
     const { error } = await supabase.from("feedme_daily_sales").delete().eq("id", row.remoteId);
 
     if (error) {
-      setSyncStatus(`Daily sales record not deleted. Supabase feedme_daily_sales delete failed: ${error.message}`);
+      setSyncStatus(`Daily sales record not deleted. Live delete failed: ${error.message}`);
       return;
     }
 
@@ -1024,70 +1028,7 @@ export function DailySalesInputConsole() {
       await logSupabaseErpRecordAction(supabase, SALES_ROUTE, "feedme_daily_sales_deleted", record, SALES_SOURCE_TABLES);
     }
 
-    setSyncStatus("Daily sales record deleted from Supabase.");
-  }
-
-  async function saveManualDailySale() {
-    const amount = numberValue(manualDailyDraft.amount);
-    const date = manualDailyDraft.date || todayIso();
-
-    if (amount <= 0) {
-      setSyncStatus("Enter the Atlantis daily sales amount before saving.");
-      return;
-    }
-
-    const supabase = createBrowserSupabaseClient();
-    const session = supabase ? await getSupabaseSession(supabase) : null;
-
-    if (!supabase || !session) {
-      setSyncStatus("Manual daily sales not saved. Sign in to Supabase first.");
-      return;
-    }
-
-    try {
-      const outlet = await loadAtlantisOutlet(supabase);
-      const approvedAt = new Date().toISOString();
-      const { data, error } = await supabase
-        .from("feedme_daily_sales")
-        .upsert({
-          outlet_id: outlet.id,
-          generic_import_batch_id: null,
-          source_system: "Manual Daily Sales",
-          source_row_id: `manual-atlantis-${date}`,
-          date,
-          total_sales: amount,
-          cash: amount,
-          card: 0,
-          tng: 0,
-          duitnow: 0,
-          other: 0,
-          status: "approved",
-          entered_by: session.user.id,
-          approved_by: session.user.id,
-          approved_at: approvedAt
-        }, { onConflict: "outlet_id,date" })
-        .select()
-        .single();
-
-      if (error || !data) {
-        setSyncStatus(`Manual daily sales not saved to Supabase: ${error?.message ?? "No row returned."}`);
-        return;
-      }
-
-      const nextRow = rowFromRemoteSale(data, new Map([[outlet.id, outlet]]));
-      const nextRows = [nextRow, ...rows.filter((row) => row.id !== nextRow.id && !(row.outletId === outlet.id && row.date === date))];
-      persistDailyRows(nextRows);
-      setManualDailyDraft({ date, amount: "" });
-
-      const record = salesSummaryRecord(nextRows);
-      const erpResult = await upsertSupabaseErpRecord(supabase, SALES_ROUTE, record, SALES_SOURCE_TABLES);
-      if (erpResult.ok) {
-        await logSupabaseErpRecordAction(supabase, SALES_ROUTE, "feedme_daily_sales_manual_saved", record, SALES_SOURCE_TABLES);
-      }
-      setSyncStatus("Manual Atlantis daily sales saved to Supabase.");
-    } catch (error) {
-      setSyncStatus(`Manual daily sales not saved to Supabase: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
+    setSyncStatus("Daily sales record deleted.");
   }
 
   const outlets = useMemo(() => Array.from(new Set(rows.map((row) => row.outletName))).sort((a, b) => a.localeCompare(b)), [rows]);
@@ -1121,6 +1062,20 @@ export function DailySalesInputConsole() {
   const periodRevenue = periodRows.reduce((sum, row) => sum + row.totalSales, 0);
   const periodVarianceRows = periodRows.filter((row) => Math.abs(paymentTotal(row) - row.totalSales) > 0.01).length;
   const periodLabel = periodFilter === "All" ? "All records" : monthLabel(periodFilter);
+  const chartMonth = periodFilter === "All" ? monthOptions[0] ?? "" : periodFilter;
+  const monthlySalesTrend = useMemo(() => {
+    const totalsByDate = new Map<string, number>();
+
+    rows
+      .filter((row) => chartMonth && row.date.startsWith(chartMonth))
+      .forEach((row) => totalsByDate.set(row.date, (totalsByDate.get(row.date) ?? 0) + row.totalSales));
+
+    return Array.from(totalsByDate, ([date, sales]) => ({
+      date,
+      day: Number(date.slice(-2)),
+      sales
+    })).sort((a, b) => a.date.localeCompare(b.date));
+  }, [chartMonth, rows]);
   const selectedProductLineTotal = selectedProductLines.reduce((sum, line) => sum + line.nett, 0);
 
   return (
@@ -1487,7 +1442,12 @@ export function DailySalesInputConsole() {
               <CardTitle>Daily Sales</CardTitle>
               <CardDescription>Phase 1 focuses on Atlantis FeedMe daily sales only.</CardDescription>
             </div>
-            <Badge className="w-fit" variant="secondary">{syncStatus}</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="w-fit" variant="secondary">{syncStatus}</Badge>
+              <Button className="gap-2" data-testid="feedme-header-upload" onClick={openImportDialog} type="button">
+                <RiUploadCloud2Line className="size-4" /> Upload FeedMe report
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="grid gap-6">
@@ -1506,39 +1466,55 @@ export function DailySalesInputConsole() {
             </div>
             <div className="grid gap-3 md:grid-cols-3">
               <MetricCard detail={`${periodRows.length} records in ${periodLabel}`} label="Atlantis Daily Sales" value={money(periodRevenue)} />
-              <MetricCard detail={periodLabel} label="Period" value={periodFilter === "All" ? "All" : periodFilter} />
+              <Card className="rounded-[1.75rem]" data-testid="monthly-sales-line-chart">
+                <CardHeader className="gap-1 pb-0">
+                  <CardDescription>Monthly sales trend</CardDescription>
+                  <CardTitle className="text-lg font-semibold">{chartMonth ? monthLabel(chartMonth) : "No month selected"}</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-2 px-4 pb-4">
+                  {monthlySalesTrend.length ? (
+                    <ChartContainer className="h-[96px] w-full aspect-auto" config={monthlySalesChartConfig} initialDimension={{ width: 320, height: 96 }}>
+                      <LineChart accessibilityLayer data={monthlySalesTrend} margin={{ left: 4, right: 8, top: 8, bottom: 0 }}>
+                        <CartesianGrid vertical={false} />
+                        <XAxis
+                          axisLine={false}
+                          dataKey="day"
+                          minTickGap={18}
+                          tickFormatter={(value) => String(value).padStart(2, "0")}
+                          tickLine={false}
+                          tickMargin={8}
+                        />
+                        <YAxis domain={[0, "dataMax + 1"]} hide />
+                        <ChartTooltip
+                          content={(
+                            <ChartTooltipContent
+                              formatter={(value) => (
+                                <div className="flex min-w-36 items-center justify-between gap-4">
+                                  <span className="text-muted-foreground">Daily sales</span>
+                                  <span className="font-mono font-medium text-foreground">{money(Number(value))}</span>
+                                </div>
+                              )}
+                              labelFormatter={(_, payload) => payload[0]?.payload?.date ?? ""}
+                            />
+                          )}
+                        />
+                        <Line
+                          activeDot={{ r: 5 }}
+                          dataKey="sales"
+                          dot={{ fill: "var(--color-sales)", r: 3, strokeWidth: 0 }}
+                          stroke="var(--color-sales)"
+                          strokeWidth={2.5}
+                          type="monotone"
+                        />
+                      </LineChart>
+                    </ChartContainer>
+                  ) : (
+                    <div className="grid h-[96px] place-items-center text-sm text-muted-foreground">No daily sales for this month.</div>
+                  )}
+                  <p className="text-xs text-muted-foreground">{monthlySalesTrend.length} reporting day{monthlySalesTrend.length === 1 ? "" : "s"}</p>
+                </CardContent>
+              </Card>
               <MetricCard detail="Payment total mismatch" label="Variance Rows" value={`${periodVarianceRows}`} />
-            </div>
-          </section>
-
-          <section className="grid gap-3 rounded-2xl border bg-background p-4">
-            <div>
-              <h3 className="font-semibold">Atlantis FeedMe Daily Sales</h3>
-              <p className="text-sm text-muted-foreground">Upload the FeedMe XLSX report when available, or enter the daily total manually for now.</p>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button className="gap-2" onClick={openImportDialog} type="button">
-                <RiUploadCloud2Line className="size-4" /> Upload FeedMe report
-              </Button>
-              <Button className="gap-2" onClick={() => void loadSalesRows()} type="button" variant="outline">
-                <RiRefreshLine className="size-4" /> Refresh
-              </Button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-[160px_1fr_auto]">
-              <Input
-                aria-label="Manual Atlantis sales date"
-                onChange={(event) => setManualDailyDraft((current) => ({ ...current, date: event.target.value }))}
-                type="date"
-                value={manualDailyDraft.date}
-              />
-              <Input
-                aria-label="Manual Atlantis daily sales amount"
-                inputMode="decimal"
-                onChange={(event) => setManualDailyDraft((current) => ({ ...current, amount: event.target.value }))}
-                placeholder="Atlantis daily total"
-                value={manualDailyDraft.amount}
-              />
-              <Button onClick={() => void saveManualDailySale()} type="button" variant="outline">Save manual</Button>
             </div>
           </section>
 
@@ -1570,7 +1546,7 @@ export function DailySalesInputConsole() {
         <div className="grid gap-3 xl:hidden">
           {!filteredRows.length ? (
             <div className="rounded-2xl border bg-background p-6 text-center text-sm text-muted-foreground">
-              No live daily sales records in Supabase.
+              No daily sales records yet.
             </div>
           ) : null}
           {filteredRows.map((row) => (
@@ -1641,7 +1617,7 @@ export function DailySalesInputConsole() {
               {!filteredRows.length ? (
                 <TableRow>
                   <TableCell className="h-28 text-center text-muted-foreground" colSpan={7}>
-                    No live daily sales records in Supabase.
+                    No daily sales records yet.
                   </TableCell>
                 </TableRow>
               ) : null}

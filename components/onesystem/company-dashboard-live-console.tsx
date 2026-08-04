@@ -56,7 +56,6 @@ type CompanyDashboardState = {
   netPosition: number;
   activeJobs: number;
   enabledModules: number;
-  routeRecords: number;
   departmentRows: DepartmentRow[];
   routineRows: RoutineRow[];
   tableCoverageRows: TableCoverageRow[];
@@ -127,9 +126,7 @@ const lockedDashboard: CompanyDashboardState = {
   netPosition: 0,
   activeJobs: 0,
   enabledModules: modules.length,
-  routeRecords: 0,
   departmentRows: [
-    { label: "Command Center", status: "Sign in required", detail: "Live owner alerts, commands and route records load after Supabase auth.", href: "/" },
     { label: "Sales", status: "Sign in required", detail: "Live pipeline, invoices and receivables load after Supabase auth.", href: "/sales" },
     { label: "Operation", status: "Sign in required", detail: "Live batches, transfer, stock and wastage load after Supabase auth.", href: "/operations" },
     { label: "Inventory", status: "Sign in required", detail: "Live items, counts, movements and reorder controls load after Supabase auth.", href: "/inventory" },
@@ -534,11 +531,9 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
     netPosition,
     activeJobs,
     enabledModules,
-    routeRecords: routeRecordResult.count ?? 0,
     outletRows: liveOutletRows,
     companyRollups,
     departmentRows: [
-      { label: "Command Center", status: `${routeRecordResult.count ?? 0} live records`, detail: "Owner alerts, commands and route-level department records", href: "/" },
       { label: "Sales", status: `${cateringRows.length} jobs / ${unpaidJobs} unpaid`, detail: `${money(cateringRevenue)} across ${countOf(clientResult)} clients, ${countOf(quotationResult)} quotations and ${countOf(invoiceResult)} invoices`, href: "/sales" },
       { label: "Operation", status: `${countOf(productionBatchResult)} batches`, detail: `${countOf(productionPlanResult)} plans, ${countOf(batchItemResult)} batch items, ${countOf(transferResult)} transfers and ${countOf(wastageResult)} wastage logs`, href: "/operations" },
       { label: "Inventory", status: `${activeInventory} active items`, detail: `${countOf(stockCountResult)} stock counts, ${countOf(inventoryMovementResult)} movements and ${countOf(supplierResult)} suppliers`, href: "/inventory" },
@@ -693,13 +688,12 @@ export function CompanyDashboardLiveConsole() {
     { label: "Expenses", value: money(selectedRollup.total_expenses), detail: `${selectedRollup.company_name} approved expense allocation`, tone: "text-amber-700", icon: RiBankCardLine },
     { label: "Net Position", value: money(selectedRollup.net_profit), detail: "Revenue less allocated expenses", tone: netTone, icon: RiDashboardLine },
     { label: "Active Jobs", value: String(dashboard.activeJobs), detail: "Open catering or route work", tone: "text-foreground", icon: RiFileList3Line }
-  ], [dashboard.activeJobs, dashboard.routeRecords, netTone, selectedRollup]);
+  ], [dashboard.activeJobs, netTone, selectedRollup]);
   const operatingChecks = useMemo(() => [
     { label: "Outstanding AR", value: money(selectedRollup.outstanding_ar), detail: "Balance still expected" },
-    { label: "Route records", value: String(dashboard.routeRecords), detail: "Command Center records" },
     { label: "Enabled modules", value: String(dashboard.enabledModules), detail: "Live work areas" },
     { label: "Data status", value: dashboard.source === "supabase" ? "Live" : dashboard.source === "local" ? "Local" : "Locked", detail: dashboard.syncStatus }
-  ], [dashboard.enabledModules, dashboard.routeRecords, dashboard.source, dashboard.syncStatus, selectedRollup]);
+  ], [dashboard.enabledModules, dashboard.source, dashboard.syncStatus, selectedRollup]);
 
   return (
     <div className="grid gap-6" data-testid="company-dashboard-live-console">
@@ -750,7 +744,7 @@ export function CompanyDashboardLiveConsole() {
           })}
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-3">
           {operatingChecks.map((item) => (
             <div className="rounded-2xl border bg-background px-4 py-3" key={item.label}>
               <p className="text-xs font-medium uppercase text-muted-foreground">{item.label}</p>

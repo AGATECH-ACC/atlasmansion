@@ -47,8 +47,6 @@ test("Product catalog console manages products and syncs to Supabase tables", ()
     "Product Catalog",
     "POS products",
     "Add product",
-    "Sync seed",
-    "Restore seed",
     ".from(\"product_categories\")",
     ".from(\"products\")",
     "upsertSupabaseErpRecord",
@@ -57,6 +55,13 @@ test("Product catalog console manages products and syncs to Supabase tables", ()
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }
+
+  assert.equal(source.includes("Sync seed"), false);
+  assert.equal(source.includes("Restore seed"), false);
+  assert.equal(source.includes("seedSupabaseProducts"), false);
+  assert.equal(source.includes("resetSeedCatalog"), false);
+  assert.equal(source.includes('key={`mobile-${productCatalogKey(product)}`}'), true);
+  assert.equal(source.includes('key={productCatalogKey(product)}'), true);
 });
 
 test("Product catalog form uploads and previews product images", () => {

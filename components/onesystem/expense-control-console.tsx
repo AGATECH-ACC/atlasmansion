@@ -18,7 +18,6 @@ import {
   TableHeader,
   TableRow
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   allocationsFromMode,
@@ -40,7 +39,7 @@ import {
 } from "@/lib/onesystem/erp-record-store";
 import { confirmDestructiveAction } from "@/lib/onesystem/delete-confirmation";
 import { loadPhase1Records, savePhase1Records } from "@/lib/phase1/browser-store";
-import { buildExpenseReceiptStoragePath, calculateExpenseSummary, calculateProfitAndLoss, seedPhase1Records, type ExpenseRecord, type Phase1Records } from "@/lib/phase1/finance-ledger";
+import { buildExpenseReceiptStoragePath, calculateExpenseSummary, seedPhase1Records, type ExpenseRecord, type Phase1Records } from "@/lib/phase1/finance-ledger";
 import { createBrowserSupabaseClient, hasBrowserSupabaseEnv, type BrowserSupabaseClient } from "@/lib/supabase/browser";
 import type { Attachment, Company, CompanyAllocation, Expense, Supplier } from "@/lib/db/types";
 
@@ -57,6 +56,8 @@ type ExpenseForm = {
   receiptUrl?: string;
   receiptUploadedAt?: string;
   approved: boolean;
+  paid: boolean;
+  paidAt?: string;
   companySplitMode: CompanySplitMode;
   bakeryPercent: string;
   cafePercent: string;
@@ -89,6 +90,7 @@ const emptyExpense: ExpenseForm = {
   amount: "0.00",
   receiptStatus: "Missing",
   approved: true,
+  paid: false,
   companySplitMode: "bakery",
   bakeryPercent: "100",
   cafePercent: "0",
@@ -252,6 +254,8 @@ function formToExpense(form: ExpenseForm, records: Phase1Records): ExpenseRecord
     receiptUrl: form.receiptUrl,
     receiptUploadedAt: form.receiptUploadedAt,
     approved: form.approved,
+    paid: form.paid,
+    paidAt: form.paid ? form.paidAt : undefined,
     companyAllocations,
     notes: form.notes
   };
@@ -281,6 +285,8 @@ function expenseFromRemote(
     receiptUrl,
     receiptUploadedAt: attachment?.created_at ?? row.created_at,
     approved: row.status === "approved",
+    paid: Boolean(row.paid_at),
+    paidAt: row.paid_at ?? undefined,
     companyAllocations: allocationsByExpenseId.get(row.id) ?? defaultCompanyAllocations,
     notes: row.description ?? ""
   };
@@ -327,16 +333,19 @@ function Field({
 }
 
 function NativeSelect({
+  label,
   value,
   onChange,
   children
 }: {
+  label: string;
   value: string;
   onChange: (value: string) => void;
   children: React.ReactNode;
 }) {
   return (
     <select
+      aria-label={label}
       className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onChange={(event) => onChange(event.target.value)}
       value={value}
@@ -461,6 +470,12 @@ export function ExpenseControlConsole() {
   const [draft, setDraft] = useState<ExpenseForm>(emptyExpense);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [activeMonth, setActiveMonth] = useState("all");
+  const [companyFilter, setCompanyFilter] = useState("all");
+  const [supplierFilter, setSupplierFilter] = useState("all");
+  const [receiptFilter, setReceiptFilter] = useState("all");
+  const [approvalFilter, setApprovalFilter] = useState("all");
+  const [paymentFilter, setPaymentFilter] = useState("all");
+  const [expenseSearch, setExpenseSearch] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState("");
   const [receiptError, setReceiptError] = useState("");
@@ -474,24 +489,41 @@ export function ExpenseControlConsole() {
 
     return ["all", ...months];
   }, [records.expenses]);
-  const filteredExpenses = useMemo(() => (
-    activeMonth === "all"
-      ? records.expenses
-      : records.expenses.filter((expense) => expenseMonthKey(expense.date) === activeMonth)
-  ), [activeMonth, records.expenses]);
-  const filteredRecords = useMemo<Phase1Records>(() => {
-    if (activeMonth === "all") return records;
+  const companyOptions = useMemo(() => Array.from(new Set(
+    records.expenses.map((expense) => allocationLabel(expense.companyAllocations ?? defaultCompanyAllocations))
+  )).sort((a, b) => a.localeCompare(b)), [records.expenses]);
+  const expenseSupplierOptions = useMemo(() => Array.from(new Set(
+    records.expenses.map((expense) => expense.supplier || "No supplier")
+  )).sort((a, b) => a.localeCompare(b)), [records.expenses]);
+  const filteredExpenses = useMemo(() => {
+    const needle = expenseSearch.trim().toLowerCase();
 
-    return {
-      feedmeSales: records.feedmeSales.filter((sale) => expenseMonthKey(sale.date) === activeMonth),
-      expenses: filteredExpenses,
-      cateringJobs: records.cateringJobs.filter((job) => expenseMonthKey(job.eventDate) === activeMonth),
-      wastageLogs: records.wastageLogs.filter((log) => expenseMonthKey(log.date) === activeMonth)
-    };
-  }, [activeMonth, filteredExpenses, records]);
+    return records.expenses.filter((expense) => {
+      const company = allocationLabel(expense.companyAllocations ?? defaultCompanyAllocations);
+      const supplier = expense.supplier || "No supplier";
+      const hasReceipt = canViewReceipt(expense);
+
+      if (activeMonth !== "all" && expenseMonthKey(expense.date) !== activeMonth) return false;
+      if (companyFilter !== "all" && company !== companyFilter) return false;
+      if (supplierFilter !== "all" && supplier !== supplierFilter) return false;
+      if (receiptFilter === "attached" && !hasReceipt) return false;
+      if (receiptFilter === "missing" && hasReceipt) return false;
+      if (approvalFilter === "approved" && !expense.approved) return false;
+      if (approvalFilter === "draft" && expense.approved) return false;
+      if (paymentFilter === "paid" && !expense.paid) return false;
+      if (paymentFilter === "unpaid" && expense.paid) return false;
+      if (needle && ![
+        expense.date,
+        expense.category,
+        company,
+        supplier,
+        expense.notes
+      ].join(" ").toLowerCase().includes(needle)) return false;
+
+      return true;
+    });
+  }, [activeMonth, approvalFilter, companyFilter, expenseSearch, paymentFilter, receiptFilter, records.expenses, supplierFilter]);
   const filteredExpenseSummary = useMemo(() => calculateExpenseSummary(filteredExpenses), [filteredExpenses]);
-  const filteredPnl = useMemo(() => calculateProfitAndLoss(filteredRecords), [filteredRecords]);
-  const activeFilterLabel = activeMonth === "all" ? "all months" : monthTabLabel(activeMonth);
 
   useEffect(() => {
     const stored = loadPhase1Records();
@@ -561,7 +593,10 @@ export function ExpenseControlConsole() {
       })));
     }
 
-    if (expenseError || !expenseRows?.length) return;
+    if (expenseError) {
+      setExpenseSyncStatus(`Live Supabase expenses not loaded: ${expenseError.message}`);
+      return;
+    }
 
     const suppliersById = new Map((supplierRows ?? []).map((supplier) => [supplier.id, supplier]));
     const attachmentsByExpenseId = new Map<string, Attachment>();
@@ -588,6 +623,7 @@ export function ExpenseControlConsole() {
 
     setRecords(remoteRecords);
     publishExpenseRows(remoteExpenses);
+    setExpenseSyncStatus("");
   }
 
   async function syncExpenseRecord(action: string, expense: ExpenseRecord): Promise<{ expense: ExpenseRecord; error: string | null; warning?: string | null }> {
@@ -612,6 +648,7 @@ export function ExpenseControlConsole() {
     }
 
     const remoteId = remoteExpenseId(expense);
+    const paidAt = expense.paid ? expense.paidAt ?? new Date().toISOString() : null;
     const payload: Partial<Expense> = {
       date: expense.date,
       category: expenseCategoryToDb[expense.category] ?? expense.category.toLowerCase(),
@@ -624,7 +661,8 @@ export function ExpenseControlConsole() {
       status: expense.approved ? "approved" : "draft",
       entered_by: session.user.id,
       approved_by: expense.approved ? session.user.id : null,
-      approved_at: expense.approved ? new Date().toISOString() : null
+      approved_at: expense.approved ? new Date().toISOString() : null,
+      paid_at: paidAt
     };
 
     const response = remoteId
@@ -635,7 +673,11 @@ export function ExpenseControlConsole() {
       return { expense, error: response.error?.message ?? "Supabase expense write failed." };
     }
 
-    const savedExpense = { ...expense, remoteId: response.data.id };
+    const savedExpense = {
+      ...expense,
+      remoteId: response.data.id,
+      paidAt: paidAt ?? undefined
+    };
 
     if (!companyResult.missing) {
       const allocationError = await syncCompanyAllocationRows(supabase, "expenses", response.data.id, savedExpense.companyAllocations, companyResult.companyByKey);
@@ -1023,6 +1065,31 @@ export function ExpenseControlConsole() {
     setExpenseSyncStatus(result.warning ?? (updatedExpense.approved ? "Expense approved in Supabase" : "Expense moved to draft in Supabase"));
   }
 
+  async function togglePayment(id: string) {
+    const currentExpense = records.expenses.find((row) => row.id === id);
+    if (!currentExpense) return;
+
+    const paid = !currentExpense.paid;
+    const updatedExpense = {
+      ...currentExpense,
+      paid,
+      paidAt: paid ? currentExpense.paidAt ?? new Date().toISOString() : undefined
+    };
+    setExpenseSyncStatus(paid ? "Marking expense paid in Supabase..." : "Marking expense unpaid in Supabase...");
+    const result = await syncExpenseRecord(paid ? "expense_marked_paid" : "expense_marked_unpaid", updatedExpense);
+
+    if (result.error) {
+      setExpenseSyncStatus(result.error.replace("Expense not saved", paid ? "Expense not marked paid" : "Expense not marked unpaid"));
+      return;
+    }
+
+    updateRecords((current) => ({
+      ...current,
+      expenses: current.expenses.map((row) => (row.id === id ? result.expense : row))
+    }));
+    setExpenseSyncStatus(result.warning ?? (paid ? "Expense marked paid in Supabase" : "Expense marked unpaid in Supabase"));
+  }
+
   function openCreateExpense() {
     setDraft(emptyExpense);
     setReceiptFile(null);
@@ -1055,10 +1122,10 @@ export function ExpenseControlConsole() {
   return (
     <div className="grid gap-6">
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard detail={`${filteredExpenses.length} expense records in ${activeFilterLabel}`} label="Captured Expenses" value={money(filteredExpenseSummary.capturedTotal)} />
-        <MetricCard detail={`Approved records in ${activeFilterLabel}`} label="P&L Expenses" tone="warn" value={money(filteredExpenseSummary.approvedTotal)} />
-        <MetricCard detail={`Draft or unapproved records in ${activeFilterLabel}`} label="Pending Approval" tone="warn" value={money(filteredExpenseSummary.pendingTotal)} />
-        <MetricCard detail={`Receipt status attached in ${activeFilterLabel}`} label="Receipt Coverage" tone="good" value={`${filteredExpenseSummary.receiptCoveragePercent}%`} />
+        <MetricCard detail={`${filteredExpenses.length} expense records in the table`} label="Captured Expenses" value={money(filteredExpenseSummary.capturedTotal)} />
+        <MetricCard detail="Approved records in the table" label="P&L Expenses" tone="warn" value={money(filteredExpenseSummary.approvedTotal)} />
+        <MetricCard detail="Draft or unapproved records in the table" label="Pending Approval" tone="warn" value={money(filteredExpenseSummary.pendingTotal)} />
+        <MetricCard detail="Receipt coverage in the table" label="Receipt Coverage" tone="good" value={`${filteredExpenseSummary.receiptCoveragePercent}%`} />
       </section>
 
       <section className="grid gap-6">
@@ -1080,19 +1147,46 @@ export function ExpenseControlConsole() {
           <CardContent className="grid gap-3">
             {expenseSyncStatus ? <p className="text-sm font-medium text-muted-foreground">{expenseSyncStatus}</p> : null}
             {receiptViewStatus ? <p className="text-sm font-medium text-destructive">{receiptViewStatus}</p> : null}
-            <div className="grid gap-3">
-              <Tabs onValueChange={setActiveMonth} value={activeMonth}>
-                <TabsList className="h-auto w-full justify-start overflow-x-auto">
-                  {monthTabs.map((month) => (
-                    <TabsTrigger className="shrink-0" key={month} value={month}>
-                      {monthTabLabel(month)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-              <p className="text-sm text-muted-foreground">
-                Page filter: {activeFilterLabel}. {filteredExpenses.length} expenses shown, {money(filteredExpenseSummary.approvedTotal)} approved for this view.
-              </p>
+            <div
+              className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[140px_170px_160px_140px_140px_140px_minmax(170px,1fr)]"
+              data-testid="expense-table-filters"
+            >
+              <NativeSelect label="Filter expenses by month" onChange={setActiveMonth} value={activeMonth}>
+                <option value="all">All months</option>
+                {monthTabs.filter((month) => month !== "all").map((month) => (
+                  <option key={month} value={month}>{monthTabLabel(month)}</option>
+                ))}
+              </NativeSelect>
+              <NativeSelect label="Filter expenses by company" onChange={setCompanyFilter} value={companyFilter}>
+                <option value="all">All companies</option>
+                {companyOptions.map((company) => <option key={company} value={company}>{company}</option>)}
+              </NativeSelect>
+              <NativeSelect label="Filter expenses by supplier" onChange={setSupplierFilter} value={supplierFilter}>
+                <option value="all">All suppliers</option>
+                {expenseSupplierOptions.map((supplier) => <option key={supplier} value={supplier}>{supplier}</option>)}
+              </NativeSelect>
+              <NativeSelect label="Filter expenses by receipt" onChange={setReceiptFilter} value={receiptFilter}>
+                <option value="all">All receipts</option>
+                <option value="attached">Attached</option>
+                <option value="missing">Missing</option>
+              </NativeSelect>
+              <NativeSelect label="Filter expenses by P&amp;L status" onChange={setApprovalFilter} value={approvalFilter}>
+                <option value="all">All P&amp;L</option>
+                <option value="approved">Approved</option>
+                <option value="draft">Draft</option>
+              </NativeSelect>
+              <NativeSelect label="Filter expenses by payment" onChange={setPaymentFilter} value={paymentFilter}>
+                <option value="all">All payments</option>
+                <option value="paid">Paid</option>
+                <option value="unpaid">Unpaid</option>
+              </NativeSelect>
+              <Input
+                aria-label="Search expenses"
+                className="h-9"
+                onChange={(event) => setExpenseSearch(event.target.value)}
+                placeholder="Search expense"
+                value={expenseSearch}
+              />
             </div>
             <div className="grid gap-3 md:hidden">
               {filteredExpenses.map((expense) => (
@@ -1103,7 +1197,10 @@ export function ExpenseControlConsole() {
                       <Badge variant={expense.approved ? "secondary" : "default"}>
                         {expense.approved ? "P&L approved" : "Draft"}
                       </Badge>
-                      <Badge variant="secondary">{expense.receiptStatus}</Badge>
+                      <Badge variant={expense.paid ? "secondary" : "outline"}>
+                        {expense.paid ? "Paid" : "Unpaid"}
+                      </Badge>
+                      <Badge variant="secondary">{canViewReceipt(expense) ? "Receipt attached" : "Receipt missing"}</Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {expense.supplier || "No supplier"} - {expense.notes || "No notes"}
@@ -1117,7 +1214,7 @@ export function ExpenseControlConsole() {
                       </p>
                     ) : null}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-[auto_auto_auto_auto]">
+                  <div className="flex flex-wrap gap-2">
                     <span className="text-xl font-semibold">{money(expense.amount)}</span>
                     <Button onClick={() => openEditExpense(expense)} size="sm" variant="outline">
                       <RiEditLine data-icon="inline-start" />
@@ -1127,10 +1224,14 @@ export function ExpenseControlConsole() {
                       <RiCheckboxCircleLine data-icon="inline-start" />
                       {expense.approved ? "Move draft" : "Approve"}
                     </Button>
+                    <Button onClick={() => void togglePayment(expense.id)} size="sm" variant="outline">
+                      <RiCheckboxCircleLine data-icon="inline-start" />
+                      {expense.paid ? "Mark unpaid" : "Mark paid"}
+                    </Button>
                     {canViewReceipt(expense) ? (
                       <Button onClick={() => void viewReceipt(expense)} size="sm" variant="outline">
                         <RiExternalLinkLine data-icon="inline-start" />
-                        View receipt
+                        Open receipt
                       </Button>
                     ) : null}
                     <Button onClick={() => void deleteExpense(expense)} size="sm" variant="destructive">
@@ -1142,7 +1243,7 @@ export function ExpenseControlConsole() {
               ))}
               {filteredExpenses.length === 0 ? (
                 <div className="rounded-2xl border border-dashed bg-background p-4 text-sm text-muted-foreground">
-                  No expenses in this month.
+                  No expenses match these filters.
                 </div>
               ) : null}
             </div>
@@ -1155,7 +1256,8 @@ export function ExpenseControlConsole() {
                     <TableHead>Company</TableHead>
                     <TableHead>Supplier</TableHead>
                     <TableHead>Receipt</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>P&amp;L status</TableHead>
+                    <TableHead>Payment</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -1170,16 +1272,16 @@ export function ExpenseControlConsole() {
                       <TableCell>{allocationLabel(expense.companyAllocations ?? defaultCompanyAllocations)}</TableCell>
                       <TableCell>{expense.supplier || "No supplier"}</TableCell>
                       <TableCell className="whitespace-normal">
-                        <div>{expense.receiptStatus}</div>
-                        {expense.receiptFileName || expense.receiptStoragePath ? (
+                        <div>{canViewReceipt(expense) ? "Attached" : "Missing"}</div>
+                        {canViewReceipt(expense) && (expense.receiptFileName || expense.receiptStoragePath) ? (
                           <div className="max-w-72 text-xs text-muted-foreground">
                             {expense.receiptFileName || expense.receiptStoragePath}
                           </div>
                         ) : null}
                         {canViewReceipt(expense) ? (
-                          <Button className="mt-2" onClick={() => void viewReceipt(expense)} size="sm" variant="outline">
+                          <Button className="h-auto p-0" onClick={() => void viewReceipt(expense)} size="sm" variant="link">
                             <RiExternalLinkLine data-icon="inline-start" />
-                            View receipt
+                            Open receipt
                           </Button>
                         ) : null}
                       </TableCell>
@@ -1187,6 +1289,16 @@ export function ExpenseControlConsole() {
                         <Badge variant={expense.approved ? "secondary" : "default"}>
                           {expense.approved ? "P&L approved" : "Draft"}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          aria-label={`${expense.paid ? "Mark unpaid" : "Mark paid"} ${expense.date} ${expense.category}`}
+                          onClick={() => void togglePayment(expense.id)}
+                          size="xs"
+                          variant={expense.paid ? "secondary" : "outline"}
+                        >
+                          {expense.paid ? "Paid" : "Unpaid"}
+                        </Button>
                       </TableCell>
                       <TableCell className="text-right font-semibold">{money(expense.amount)}</TableCell>
                       <TableCell>
@@ -1209,8 +1321,8 @@ export function ExpenseControlConsole() {
                   ))}
                   {filteredExpenses.length === 0 ? (
                     <TableRow>
-                      <TableCell className="py-8 text-center text-sm text-muted-foreground" colSpan={7}>
-                        No expenses in this month.
+                      <TableCell className="py-8 text-center text-sm text-muted-foreground" colSpan={8}>
+                        No expenses match these filters.
                       </TableCell>
                     </TableRow>
                   ) : null}
@@ -1223,7 +1335,7 @@ export function ExpenseControlConsole() {
 
       <FormDialog
         closeLabel="Close expense form"
-        description="Save expense drafts or approve them directly into P&L."
+        description="Save the expense, payment state, receipt and P&L approval together."
         onClose={() => setIsFormOpen(false)}
         open={isFormOpen}
         testId="expense-form-dialog"
@@ -1236,7 +1348,7 @@ export function ExpenseControlConsole() {
                   <Input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} />
                 </Field>
                 <Field label="Category">
-                  <NativeSelect value={draft.category} onChange={(value) => setDraft({ ...draft, category: value })}>
+                  <NativeSelect label="Expense category" value={draft.category} onChange={(value) => setDraft({ ...draft, category: value })}>
                     {expenseCategories.map((category) => <option key={category}>{category}</option>)}
                   </NativeSelect>
                 </Field>
@@ -1313,6 +1425,7 @@ export function ExpenseControlConsole() {
                 <Field label="Company split">
                   <div className="grid gap-2 rounded-3xl border border-input bg-input/30 p-3">
                     <NativeSelect
+                      label="Company split"
                       value={draft.companySplitMode}
                       onChange={(value) => {
                         const mode = value as CompanySplitMode;
@@ -1356,6 +1469,15 @@ export function ExpenseControlConsole() {
                   </div>
                 </Field>
                 <CheckField checked={draft.approved} label="Approved for P&L" onChange={(checked) => setDraft({ ...draft, approved: checked })} />
+                <CheckField
+                  checked={draft.paid}
+                  label="Paid"
+                  onChange={(checked) => setDraft({
+                    ...draft,
+                    paid: checked,
+                    paidAt: checked ? draft.paidAt ?? new Date().toISOString() : undefined
+                  })}
+                />
               </div>
               {receiptError ? <p className="text-sm font-medium text-destructive">{receiptError}</p> : null}
               <Field label="Notes">
@@ -1372,27 +1494,6 @@ export function ExpenseControlConsole() {
               </div>
             </section>
       </FormDialog>
-
-      <Card className="rounded-[1.75rem]">
-        <CardHeader>
-          <CardTitle>Expense Impact On P&L</CardTitle>
-          <CardDescription>Approved expenses update the live finance position used by the owner cockpit and Company Dashboard. Current filter: {activeFilterLabel}.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Revenue</p>
-            <p className="mt-1 text-2xl font-semibold">{money(filteredPnl.totalRevenue)}</p>
-          </div>
-          <div className="rounded-2xl bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Approved expenses</p>
-            <p className="mt-1 text-2xl font-semibold text-amber-700">{money(filteredPnl.expensesTotal)}</p>
-          </div>
-          <div className="rounded-2xl bg-muted/50 p-4">
-            <p className="text-sm text-muted-foreground">Net P&L</p>
-            <p className="mt-1 text-2xl font-semibold text-emerald-600">{money(filteredPnl.netProfit)}</p>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

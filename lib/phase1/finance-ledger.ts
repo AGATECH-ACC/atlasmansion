@@ -33,6 +33,8 @@ export type ExpenseRecord = {
   receiptUrl?: string;
   receiptUploadedAt?: string;
   approved: boolean;
+  paid: boolean;
+  paidAt?: string;
   notes: string;
   companyAllocations: CompanyAllocationRecord[];
 };
@@ -154,10 +156,12 @@ function companyForOutlet(outlet: string): CompanyKey {
 
 function normalizeExpense(input: unknown, fallback: ExpenseRecord): ExpenseRecord {
   const row = isRecord(input) ? input : {};
+  const remoteId = typeof row.remoteId === "string" && row.remoteId.trim() ? row.remoteId.trim() : fallback.remoteId;
   const receiptFileName = String(row.receiptFileName ?? fallback.receiptFileName ?? "").trim();
   const receiptStoragePath = String(row.receiptStoragePath ?? fallback.receiptStoragePath ?? "").trim();
   const receiptUrl = String(row.receiptUrl ?? fallback.receiptUrl ?? "").trim();
   const receiptUploadedAt = String(row.receiptUploadedAt ?? fallback.receiptUploadedAt ?? "").trim();
+  const paidAt = remoteId ? String(row.paidAt ?? "").trim() : "";
   const hasReceiptReference = Boolean(receiptFileName || receiptStoragePath || receiptUrl);
   const storedReceiptStatus = row.receiptStatus === "Attached" || row.receiptStatus === "Missing"
     ? row.receiptStatus
@@ -165,7 +169,7 @@ function normalizeExpense(input: unknown, fallback: ExpenseRecord): ExpenseRecor
 
   return {
     id: String(row.id ?? fallback.id),
-    remoteId: typeof row.remoteId === "string" && row.remoteId.trim() ? row.remoteId.trim() : fallback.remoteId,
+    remoteId,
     date: String(row.date ?? fallback.date),
     category: String(row.category ?? fallback.category),
     supplier: String(row.supplier ?? fallback.supplier),
@@ -176,6 +180,8 @@ function normalizeExpense(input: unknown, fallback: ExpenseRecord): ExpenseRecor
     receiptUrl: receiptUrl || undefined,
     receiptUploadedAt: receiptUploadedAt || undefined,
     approved: typeof row.approved === "boolean" ? row.approved : fallback.approved,
+    paid: Boolean(paidAt),
+    paidAt: paidAt || undefined,
     notes: String(row.notes ?? fallback.notes),
     companyAllocations: normalizeCompanyAllocations(row.companyAllocations, fallback.companyAllocations ?? defaultCompanyAllocations)
   };
@@ -560,6 +566,7 @@ export function seedPhase1Records(): Phase1Records {
         amount: 2480,
         receiptStatus: "Attached",
         approved: true,
+        paid: false,
         notes: "Butter, cream, chocolate",
         companyAllocations: defaultCompanyAllocations
       },
@@ -571,6 +578,7 @@ export function seedPhase1Records(): Phase1Records {
         amount: 720,
         receiptStatus: "Attached",
         approved: true,
+        paid: false,
         notes: "Gift box sleeves",
         companyAllocations: defaultCompanyAllocations
       },
@@ -582,6 +590,7 @@ export function seedPhase1Records(): Phase1Records {
         amount: 2400,
         receiptStatus: "Missing",
         approved: true,
+        paid: false,
         notes: "Weekend production team",
         companyAllocations: defaultCompanyAllocations
       },
@@ -593,6 +602,7 @@ export function seedPhase1Records(): Phase1Records {
         amount: 850,
         receiptStatus: "Attached",
         approved: true,
+        paid: false,
         notes: "Electricity accrual",
         companyAllocations: defaultCompanyAllocations
       },
@@ -604,6 +614,7 @@ export function seedPhase1Records(): Phase1Records {
         amount: 260,
         receiptStatus: "Missing",
         approved: false,
+        paid: false,
         notes: "Pending proof",
         companyAllocations: defaultCompanyAllocations
       }

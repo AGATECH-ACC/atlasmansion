@@ -31,10 +31,14 @@ test("Daily sales input console focuses phase one on FeedMe daily sales only", (
 	  "Daily sales period filter",
 	  "Month filter",
 	  "All records",
-	  "Atlantis FeedMe Daily Sales",
-	  "Save manual",
 	  "Daily record listing",
 	  "Upload FeedMe report",
+	  "feedme-header-upload",
+	  "Monthly sales trend",
+	  "monthly-sales-line-chart",
+	  "monthlySalesTrend",
+	  "ChartContainer",
+	  "LineChart",
 	  "feedme-import-dialog",
 	  "openImportDialog",
 	  "resetImportDialogState",
@@ -52,9 +56,8 @@ test("Daily sales input console focuses phase one on FeedMe daily sales only", (
 	  "approveDailySalesRow",
 	  "feedme_daily_sales_approved",
 	  "deleteDailySalesRow",
-	  "Refresh",
 	  "Search daily sales",
-	  "Manual fallback allowed",
+	  "FeedMe upload required",
 	  "feedme_daily_sales",
 	  "import_batches",
 	  "import_rows",
@@ -65,7 +68,7 @@ test("Daily sales input console focuses phase one on FeedMe daily sales only", (
     "This report date already exists",
     "Delete the old sales record",
     "duplicateReport",
-    "No live daily sales records in Supabase.",
+    "No daily sales records yet.",
     "xl:hidden",
     "xl:block",
     "min-w-[1120px]",
@@ -94,6 +97,14 @@ test("Daily sales input console focuses phase one on FeedMe daily sales only", (
     "IMPORT_ROWS_STORAGE_KEY",
     "PRODUCT_SALES_LINES_STORAGE_KEY",
     "FeedMe sample",
+    "Refresh",
+    "RiRefreshLine",
+    "Save manual",
+    "Manual Atlantis sales date",
+    "Manual Atlantis daily sales amount",
+    "Manual Atlantis daily sales saved to Supabase.",
+    "feedme_daily_sales_manual_saved",
+    "Atlantis FeedMe Daily Sales",
     "removeStoredProductRowsForDailySale"
   ]) {
     assert.equal(source.includes(token), false, `${token} should not be present on Daily Sales`);
@@ -112,19 +123,27 @@ test("Daily sales input console loads FeedMe rows from Supabase and import stagi
 	  ".from(\"outlets\")",
 	  ".order(\"date\"",
 	  "rowFromRemoteSale",
+	  "ATLANTIS_OUTLET_NAME",
+	  "outletName: ATLANTIS_OUTLET_NAME",
+	  "void loadSalesRows();",
 	  "salesSummaryRecord",
 	  "FEEDME-DAILY-SALES",
 	  "paymentTotal",
 	  "varianceRows",
 	  "SALES_SOURCE_TABLES",
-	  "Live Supabase:",
+	  "Live data:",
 	  "No local sales fallback is enabled.",
-	  ".upsert({",
 	  "feedme_daily_sales_deleted",
-	  "Manual Atlantis daily sales saved to Supabase."
-  ]) {
+	  "FeedMe upload required"
+	]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }
+
+  assert.equal(
+    source.includes("outletName: outlet?.name"),
+    false,
+    "Daily Sales should always present the Atlantis outlet label"
+  );
 });
 
 test("Daily sales input console accepts FeedMe product sales XLSX and reconciles product catalog", () => {
@@ -156,7 +175,7 @@ test("Daily sales input console accepts FeedMe product sales XLSX and reconciles
     ".from(\"imported_files\")",
     ".from(\"import_batches\")",
     ".from(\"import_rows\")",
-    "Saving FeedMe file, batch, product rows and daily total to Supabase"
+    "Saving FeedMe file, batch, product rows and daily total"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

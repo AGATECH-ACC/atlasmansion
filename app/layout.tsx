@@ -8,7 +8,11 @@ const figtree = Figtree({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
   title: "Atlas Maison OS",
-  description: "Finance-first operating system for The Atlas Maison."
+  description: "Finance-first operating system for The Atlas Maison.",
+  icons: {
+    icon: [{ url: "/brand/atlas-maison-mark.png", type: "image/png" }],
+    apple: [{ url: "/brand/atlas-maison-mark.png", type: "image/png" }]
+  }
 };
 
 export default function RootLayout({

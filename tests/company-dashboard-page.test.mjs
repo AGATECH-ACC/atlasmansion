@@ -86,7 +86,6 @@ test("Company Dashboard live console reads every department from Supabase", () =
   ].forEach((token) => assert.equal(source.includes(token), false));
 
   [
-    "Command Center",
     "Sales",
     "Operation",
     "Inventory",
@@ -106,7 +105,6 @@ test("Company Dashboard keeps lower operational drilldown sections removed", () 
     "Company Performance",
     "Snapshot",
     "Outstanding AR",
-    "Route records",
     "Enabled modules",
     "Data status",
     "RiBuilding2Line",
@@ -115,6 +113,9 @@ test("Company Dashboard keeps lower operational drilldown sections removed", () 
     "RiDashboardLine",
     "RiFileList3Line"
   ].forEach((token) => assert.match(source, new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))));
+
+  assert.equal(source.includes('label: "Command Center"'), false);
+  assert.equal(source.includes('label: "Route records"'), false);
 
   [
     "Daily Close",

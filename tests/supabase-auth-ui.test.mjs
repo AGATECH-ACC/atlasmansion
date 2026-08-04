@@ -18,6 +18,9 @@ test("login page uses a real Supabase Auth form instead of placeholder inputs", 
   assert.match(loginFormSource, /signOut/);
   assert.match(loginFormSource, /ensureBrowserProfile/);
   assert.match(loginFormSource, /data-testid="supabase-login-form"/);
+  assert.match(loginFormSource, /placeholder:text-muted-foreground\/55/);
+  assert.match(loginFormSource, /Continue to workspace/);
+  assert.doesNotMatch(loginFormSource, /live Supabase|Supabase environment is missing|Checking Supabase credentials/);
   assert.doesNotMatch(loginPageSource, /Supabase Auth will back this screen once the client project is connected/);
 });
 

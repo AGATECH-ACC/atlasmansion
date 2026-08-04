@@ -31,7 +31,7 @@ import {
 } from "@/lib/onesystem/erp-record-store";
 import { confirmDestructiveAction } from "@/lib/onesystem/delete-confirmation";
 import { createBrowserSupabaseClient, hasBrowserSupabaseEnv } from "@/lib/supabase/browser";
-import type { Supplier } from "@/lib/db/types";
+import type { Supplier, SupplierCategory } from "@/lib/db/types";
 
 type SupplierRow = {
   id: string;
@@ -47,9 +47,27 @@ type SupplierRow = {
 
 type SupplierDraft = Omit<SupplierRow, "createdAt">;
 
+type SupplierCategoryRow = {
+  id: string;
+  remoteId?: string;
+  name: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 const SUPPLIER_ROUTE = "/supplier";
 const SUPPLIER_STORAGE_KEY = "atlas-maison-suppliers";
-const SUPPLIER_SOURCE_TABLES = ["suppliers", "expenses", "supplier_bills", "inventory_items", "inventory_movements"];
+const SUPPLIER_CATEGORY_STORAGE_KEY = "atlas-maison-supplier-categories";
+const SUPPLIER_SOURCE_TABLES = ["supplier_categories", "suppliers", "expenses", "supplier_bills", "inventory_items", "inventory_movements"];
+
+const seedSupplierCategories: SupplierCategoryRow[] = ["Ingredients", "Packaging", "Delivery", "Utilities", "Staff Cost", "Misc"].map((name) => ({
+  id: `supplier-category-${name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")}`,
+  name,
+  active: true,
+  createdAt: "2026-06-01T00:00:00.000Z",
+  updatedAt: "2026-06-01T00:00:00.000Z"
+}));
 
 const seedSuppliers: SupplierRow[] = [
   { id: "supplier-premium-dairy", name: "Premium Dairy", category: "Ingredients", contactName: "", phone: "", email: "", active: true, createdAt: "2026-06-01T00:00:00.000Z" },
@@ -74,6 +92,11 @@ function makeSupplierId(name: string) {
   return `supplier-${slug || Date.now().toString(36)}`;
 }
 
+function makeSupplierCategoryId(name: string) {
+  const slug = name.toLowerCase().trim().replaceAll(/[^a-z0-9]+/g, "-").replaceAll(/(^-|-$)/g, "");
+  return `supplier-category-${slug || Date.now().toString(36)}`;
+}
+
 function loadLocalSuppliers() {
   if (typeof window === "undefined") return seedSuppliers;
 
@@ -92,6 +115,24 @@ function saveLocalSuppliers(rows: SupplierRow[]) {
   window.localStorage.setItem(SUPPLIER_STORAGE_KEY, JSON.stringify(rows));
 }
 
+function loadLocalSupplierCategories() {
+  if (typeof window === "undefined") return seedSupplierCategories;
+
+  const raw = window.localStorage.getItem(SUPPLIER_CATEGORY_STORAGE_KEY);
+  if (!raw) return seedSupplierCategories;
+
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed as SupplierCategoryRow[] : seedSupplierCategories;
+  } catch {
+    return seedSupplierCategories;
+  }
+}
+
+function saveLocalSupplierCategories(rows: SupplierCategoryRow[]) {
+  window.localStorage.setItem(SUPPLIER_CATEGORY_STORAGE_KEY, JSON.stringify(rows));
+}
+
 function supplierFromRemote(row: Supplier): SupplierRow {
   return {
     id: row.id,
@@ -103,6 +144,17 @@ function supplierFromRemote(row: Supplier): SupplierRow {
     email: row.email ?? "",
     active: row.active,
     createdAt: row.created_at
+  };
+}
+
+function supplierCategoryFromRemote(row: SupplierCategory): SupplierCategoryRow {
+  return {
+    id: row.id,
+    remoteId: row.id,
+    name: row.name,
+    active: row.active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at
   };
 }
 
@@ -151,16 +203,19 @@ function supplierSummaryRecord(rows: SupplierRow[]): EditableErpRecord {
 }
 
 function NativeSelect({
+  label,
   value,
   onChange,
   children
 }: {
+  label: string;
   value: string;
   onChange: (value: string) => void;
   children: React.ReactNode;
 }) {
   return (
     <select
+      aria-label={label}
       className="h-9 w-full rounded-4xl border border-input bg-input/30 px-3 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onChange={(event) => onChange(event.target.value)}
       value={value}
@@ -172,14 +227,21 @@ function NativeSelect({
 
 export function SupplierControlConsole() {
   const [rows, setRows] = useState<SupplierRow[]>(() => loadLocalSuppliers());
+  const [categoryRows, setCategoryRows] = useState<SupplierCategoryRow[]>(() => loadLocalSupplierCategories());
   const [draft, setDraft] = useState<SupplierDraft>(emptyDraft);
   const [formOpen, setFormOpen] = useState(false);
+  const [categoryManagerOpen, setCategoryManagerOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [editingCategoryId, setEditingCategoryId] = useState("");
+  const [editingCategoryName, setEditingCategoryName] = useState("");
   const [query, setQuery] = useState("");
   const [syncStatus, setSyncStatus] = useState(hasBrowserSupabaseEnv() ? "Supabase supplier sync ready" : "Local supplier master active");
 
   useEffect(() => {
     const localRows = loadLocalSuppliers();
+    const localCategoryRows = loadLocalSupplierCategories();
     setRows(localRows);
+    setCategoryRows(localCategoryRows);
     saveLocalErpRecords(SUPPLIER_ROUTE, [supplierSummaryRecord(localRows)]);
 
     async function loadRemoteSuppliers() {
@@ -188,29 +250,38 @@ export function SupplierControlConsole() {
 
       if (!supabase || !session) return;
 
-      const { data, error } = await supabase.from("suppliers").select("*").order("name");
+      const [supplierResult, categoryResult] = await Promise.all([
+        supabase.from("suppliers").select("*").order("name"),
+        supabase.from("supplier_categories").select("*").order("name")
+      ]);
 
-      if (error) {
-        setSyncStatus(`Suppliers not loaded. ${error.message}`);
+      if (supplierResult.error) {
+        setSyncStatus(`Suppliers not loaded. ${supplierResult.error.message}`);
         return;
       }
 
-      if (!data?.length) {
-        setSyncStatus("Supabase ready. First supplier save will sync.");
+      if (!categoryResult.error && categoryResult.data?.length) {
+        const remoteCategoryRows = categoryResult.data.map(supplierCategoryFromRemote);
+        setCategoryRows(remoteCategoryRows);
+        saveLocalSupplierCategories(remoteCategoryRows);
+      }
+
+      if (supplierResult.data?.length) {
+        const remoteRows = supplierResult.data.map(supplierFromRemote);
+        setRows(remoteRows);
+        saveLocalSuppliers(remoteRows);
+        saveLocalErpRecords(SUPPLIER_ROUTE, [supplierSummaryRecord(remoteRows)]);
+        setSyncStatus(categoryResult.error ? `Suppliers loaded. Categories not loaded: ${categoryResult.error.message}` : "Suppliers and categories loaded from Supabase");
         return;
       }
 
-      const remoteRows = data.map(supplierFromRemote);
-      setRows(remoteRows);
-      saveLocalSuppliers(remoteRows);
-      saveLocalErpRecords(SUPPLIER_ROUTE, [supplierSummaryRecord(remoteRows)]);
-      setSyncStatus("Suppliers loaded from Supabase");
+      setSyncStatus(categoryResult.error ? `Supabase ready. Categories not loaded: ${categoryResult.error.message}` : "Supabase ready. First supplier save will sync.");
     }
 
     void loadRemoteSuppliers();
   }, []);
 
-  const categories = useMemo(() => Array.from(new Set(rows.map((row) => row.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [rows]);
+  const categories = useMemo(() => categoryRows.filter((row) => row.active).sort((a, b) => a.name.localeCompare(b.name)), [categoryRows]);
   const filteredRows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return rows;
@@ -225,13 +296,145 @@ export function SupplierControlConsole() {
     setSyncStatus(status);
   }
 
+  function persistCategoryOptions(nextRows: SupplierCategoryRow[], status: string) {
+    setCategoryRows(nextRows);
+    saveLocalSupplierCategories(nextRows);
+    setSyncStatus(status);
+  }
+
+  function categoryNameTaken(name: string, exceptId = "") {
+    const normalizedName = name.trim().toLowerCase();
+    return categoryRows.some((row) => row.id !== exceptId && row.name.toLowerCase() === normalizedName);
+  }
+
+  async function addCategoryOption() {
+    const name = newCategoryName.trim();
+
+    if (!name) {
+      setSyncStatus("Category not added. Enter a category name.");
+      return;
+    }
+
+    if (categoryNameTaken(name)) {
+      setSyncStatus("Category not added. That option already exists.");
+      return;
+    }
+
+    const now = new Date().toISOString();
+    let category: SupplierCategoryRow = {
+      id: makeSupplierCategoryId(name),
+      name,
+      active: true,
+      createdAt: now,
+      updatedAt: now
+    };
+    const supabase = createBrowserSupabaseClient();
+    const session = supabase ? await getSupabaseSession(supabase) : null;
+
+    if (supabase && session) {
+      const { data, error } = await supabase
+        .from("supplier_categories")
+        .insert({ name, active: true })
+        .select()
+        .single();
+
+      if (error || !data) {
+        setSyncStatus(`Category not added. ${error?.message ?? "No category returned from Supabase."}`);
+        return;
+      }
+
+      category = supplierCategoryFromRemote(data);
+    }
+
+    persistCategoryOptions([...categoryRows, category], supabase && session ? "Category added to Supabase" : "Category added locally. Sign in for Supabase sync.");
+    setDraft((current) => ({ ...current, category: name }));
+    setNewCategoryName("");
+  }
+
+  async function renameCategoryOption(category: SupplierCategoryRow) {
+    const name = editingCategoryName.trim();
+
+    if (!name) {
+      setSyncStatus("Category not renamed. Enter a category name.");
+      return;
+    }
+
+    if (categoryNameTaken(name, category.id)) {
+      setSyncStatus("Category not renamed. That option already exists.");
+      return;
+    }
+
+    const supabase = createBrowserSupabaseClient();
+    const session = supabase ? await getSupabaseSession(supabase) : null;
+    let savedCategory = { ...category, name, updatedAt: new Date().toISOString() };
+
+    if (supabase && session) {
+      const remoteId = category.remoteId || category.id;
+      const { data, error } = await supabase
+        .from("supplier_categories")
+        .update({ name, updated_at: savedCategory.updatedAt })
+        .eq("id", remoteId)
+        .select()
+        .single();
+
+      if (error || !data) {
+        setSyncStatus(`Category not renamed. ${error?.message ?? "No category returned from Supabase."}`);
+        return;
+      }
+
+      savedCategory = supplierCategoryFromRemote(data);
+    }
+
+    const nextRows = rows.map((row) => row.category === category.name ? { ...row, category: name } : row);
+    setRows(nextRows);
+    saveLocalSuppliers(nextRows);
+    saveLocalErpRecords(SUPPLIER_ROUTE, [supplierSummaryRecord(nextRows)]);
+    persistCategoryOptions(
+      categoryRows.map((row) => row.id === category.id ? savedCategory : row),
+      supabase && session ? "Category renamed in Supabase" : "Category renamed locally. Sign in for Supabase sync."
+    );
+    setDraft((current) => current.category === category.name ? { ...current, category: name } : current);
+    setEditingCategoryId("");
+    setEditingCategoryName("");
+  }
+
+  async function deleteCategoryOption(category: SupplierCategoryRow) {
+    const supplierCount = rows.filter((row) => row.category === category.name).length;
+
+    if (supplierCount > 0) {
+      setSyncStatus(`Category not deleted. It is used by ${supplierCount} supplier${supplierCount === 1 ? "" : "s"}.`);
+      return;
+    }
+
+    if (!(await confirmDestructiveAction({ itemName: `supplier category ${category.name}` }))) return;
+
+    const supabase = createBrowserSupabaseClient();
+    const session = supabase ? await getSupabaseSession(supabase) : null;
+
+    if (supabase && session) {
+      const remoteId = category.remoteId || category.id;
+      const { error } = await supabase.from("supplier_categories").delete().eq("id", remoteId);
+
+      if (error) {
+        setSyncStatus(`Category not deleted. ${error.message}`);
+        return;
+      }
+    }
+
+    const nextCategories = categoryRows.filter((row) => row.id !== category.id);
+    persistCategoryOptions(nextCategories, supabase && session ? "Category deleted from Supabase" : "Category deleted locally. Sign in for Supabase sync.");
+    setDraft((current) => current.category === category.name ? { ...current, category: nextCategories[0]?.name ?? "" } : current);
+  }
+
   function openCreateSupplier() {
-    setDraft(emptyDraft);
+    setDraft({ ...emptyDraft, category: categories[0]?.name ?? "" });
+    setCategoryManagerOpen(false);
     setFormOpen(true);
   }
 
   function openEditSupplier(row: SupplierRow) {
     setDraft(supplierToDraft(row));
+    setCategoryManagerOpen(false);
     setFormOpen(true);
   }
 
@@ -339,11 +542,103 @@ export function SupplierControlConsole() {
         >
           <section className="grid gap-3 rounded-2xl border bg-muted/20 p-4 md:grid-cols-2">
             <Input aria-label="Supplier name" onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Supplier name" value={draft.name} />
-            <Input aria-label="Supplier category" onChange={(event) => setDraft({ ...draft, category: event.target.value })} placeholder="Category" value={draft.category} />
+            <div className="grid gap-2">
+              <NativeSelect label="Supplier category" onChange={(value) => setDraft({ ...draft, category: value })} value={draft.category}>
+                <option disabled value="">Select category</option>
+                {categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
+              </NativeSelect>
+              <Button
+                aria-expanded={categoryManagerOpen}
+                className="w-fit px-2 text-xs"
+                onClick={() => setCategoryManagerOpen((current) => !current)}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <RiEditLine className="size-4" />
+                Manage category options
+              </Button>
+            </div>
+            {categoryManagerOpen ? (
+              <div className="grid gap-3 rounded-2xl border bg-background p-3 md:col-span-2" data-testid="supplier-category-manager">
+                <div>
+                  <h3 className="text-sm font-semibold">Category options</h3>
+                  <p className="text-xs text-muted-foreground">Add a new option or rename an existing category. Categories already used by suppliers cannot be deleted.</p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    aria-label="New supplier category"
+                    onChange={(event) => setNewCategoryName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void addCategoryOption();
+                      }
+                    }}
+                    placeholder="New category name"
+                    value={newCategoryName}
+                  />
+                  <Button className="shrink-0" onClick={() => void addCategoryOption()} size="sm" type="button">
+                    <RiAddLine className="size-4" />
+                    Add option
+                  </Button>
+                </div>
+                <div className="grid max-h-64 gap-2 overflow-y-auto pr-1">
+                  {categories.map((category) => (
+                    <div className="flex min-h-9 items-center gap-2 rounded-xl border bg-muted/20 px-2 py-1.5" key={category.id}>
+                      {editingCategoryId === category.id ? (
+                        <>
+                          <Input
+                            aria-label={`Rename ${category.name}`}
+                            className="h-8"
+                            onChange={(event) => setEditingCategoryName(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                void renameCategoryOption(category);
+                              }
+                            }}
+                            value={editingCategoryName}
+                          />
+                          <Button onClick={() => void renameCategoryOption(category)} size="sm" type="button">Save</Button>
+                          <Button onClick={() => setEditingCategoryId("")} size="sm" type="button" variant="ghost">Cancel</Button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="min-w-0 flex-1 truncate text-sm font-medium">{category.name}</span>
+                          <Button
+                            aria-label={`Edit category ${category.name}`}
+                            onClick={() => {
+                              setEditingCategoryId(category.id);
+                              setEditingCategoryName(category.name);
+                            }}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <RiEditLine className="size-4" />
+                          </Button>
+                          <Button
+                            aria-label={`Delete category ${category.name}`}
+                            className="text-destructive"
+                            onClick={() => void deleteCategoryOption(category)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <RiDeleteBinLine className="size-4" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <Input aria-label="Supplier contact name" onChange={(event) => setDraft({ ...draft, contactName: event.target.value })} placeholder="Contact name" value={draft.contactName} />
             <Input aria-label="Supplier phone" onChange={(event) => setDraft({ ...draft, phone: event.target.value })} placeholder="Phone" value={draft.phone} />
             <Input aria-label="Supplier email" onChange={(event) => setDraft({ ...draft, email: event.target.value })} placeholder="Email" value={draft.email} />
-            <NativeSelect onChange={(value) => setDraft({ ...draft, active: value === "active" })} value={draft.active ? "active" : "inactive"}>
+            <NativeSelect label="Supplier status" onChange={(value) => setDraft({ ...draft, active: value === "active" })} value={draft.active ? "active" : "inactive"}>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
             </NativeSelect>

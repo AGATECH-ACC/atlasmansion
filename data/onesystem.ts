@@ -31,9 +31,9 @@ export const roles = [
 export const modules = [
   {
     name: "Command Center",
-    route: "/",
-    status: "Owner cockpit",
-    purpose: "Today, month, cash, AR, debt, margin, outlet comparison and alerts."
+    route: "/company-dashboard",
+    status: "Company overview",
+    purpose: "Company performance, live department totals and operating health."
   },
   {
     name: "Sales",
@@ -89,7 +89,7 @@ export const workflows = [
   {
     name: "Daily Close",
     owner: "Staff -> Manager -> Owner",
-    steps: ["Import or enter FeedMe sales", "Review outlet totals", "Approve close", "Update owner dashboard"],
+    steps: ["Import or enter FeedMe sales", "Review outlet totals", "Approve close", "Update Company Dashboard"],
     metric: "2 outlets pending review"
   },
   {

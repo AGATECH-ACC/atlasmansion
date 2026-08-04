@@ -260,16 +260,55 @@ create table if not exists payment_breakdowns (
   created_at timestamptz not null default now()
 );
 
+create table if not exists supplier_categories (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create unique index if not exists supplier_categories_name_ci_idx on supplier_categories (lower(name));
+
+insert into supplier_categories (name)
+values ('Ingredients'), ('Packaging'), ('Delivery'), ('Utilities'), ('Staff Cost'), ('Misc')
+on conflict (name) do nothing;
+
 create table if not exists suppliers (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
-  category text,
+  category text references supplier_categories(name) on update cascade on delete restrict,
   contact_name text,
   phone text,
   email text,
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+insert into supplier_categories (name)
+select distinct btrim(category)
+from suppliers
+where category is not null and btrim(category) <> ''
+on conflict (name) do nothing;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'suppliers_category_fkey'
+      and conrelid = 'atlas.suppliers'::regclass
+  ) then
+    alter table suppliers
+      add constraint suppliers_category_fkey
+      foreign key (category)
+      references supplier_categories(name)
+      on update cascade
+      on delete restrict;
+  end if;
+end $$;
+
+create index if not exists suppliers_category_idx on suppliers (category);
 
 create table if not exists expenses (
   id uuid primary key default gen_random_uuid(),
@@ -286,6 +325,7 @@ create table if not exists expenses (
   entered_by uuid references profiles(id),
   approved_by uuid references profiles(id),
   approved_at timestamptz,
+  paid_at timestamptz,
   created_at timestamptz not null default now(),
   constraint expense_category_check check (category in ('ingredients', 'packaging', 'utilities', 'staff', 'delivery', 'misc'))
 );
@@ -903,6 +943,7 @@ alter table feedme_import_batches enable row level security;
 alter table feedme_daily_sales enable row level security;
 alter table feedme_product_sales_lines enable row level security;
 alter table payment_breakdowns enable row level security;
+alter table supplier_categories enable row level security;
 alter table suppliers enable row level security;
 alter table expenses enable row level security;
 alter table company_allocations enable row level security;
@@ -967,6 +1008,56 @@ begin
     execute format('create policy authenticated_delete on atlas.%I for delete to authenticated using (true)', table_name);
   end loop;
 end $$;
+
+-- Supplier categories are readable by signed-in staff, but only finance/management roles
+-- can change the shared option list.
+drop policy if exists authenticated_insert on supplier_categories;
+drop policy if exists authenticated_update on supplier_categories;
+drop policy if exists authenticated_delete on supplier_categories;
+
+create policy authenticated_insert
+on supplier_categories for insert
+to authenticated
+with check (
+  exists (
+    select 1 from profiles
+    where profiles.id = (select auth.uid())
+      and profiles.active
+      and profiles.role in ('owner', 'manager', 'accountant')
+  )
+);
+
+create policy authenticated_update
+on supplier_categories for update
+to authenticated
+using (
+  exists (
+    select 1 from profiles
+    where profiles.id = (select auth.uid())
+      and profiles.active
+      and profiles.role in ('owner', 'manager', 'accountant')
+  )
+)
+with check (
+  exists (
+    select 1 from profiles
+    where profiles.id = (select auth.uid())
+      and profiles.active
+      and profiles.role in ('owner', 'manager', 'accountant')
+  )
+);
+
+create policy authenticated_delete
+on supplier_categories for delete
+to authenticated
+using (
+  exists (
+    select 1 from profiles
+    where profiles.id = (select auth.uid())
+      and profiles.active
+      and profiles.role in ('owner', 'manager', 'accountant')
+  )
+);
 
 drop policy if exists erp_documents_authenticated_read on storage.objects;
 create policy erp_documents_authenticated_read

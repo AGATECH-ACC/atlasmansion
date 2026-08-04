@@ -207,5 +207,39 @@ test("expenses normalize real receipt bucket references as attached receipts", (
   assert.equal(records.expenses[0].receiptStoragePath, "expense-receipts/2026-06-14/expense-with-receipt-receipt.jpg");
   assert.equal(records.expenses[0].receiptUrl, "https://example.supabase.co/storage/v1/object/public/expense-receipts/2026-06-14/expense-with-receipt-receipt.jpg");
   assert.equal(records.expenses[0].receiptUploadedAt, "2026-06-14T10:00:00.000Z");
+  assert.equal(records.expenses[0].paid, false);
   assert.equal(calculateExpenseSummary(records.expenses).receiptCoveragePercent, 100);
+});
+
+test("legacy expenses default to unpaid unless they carry a paid timestamp", () => {
+  const { normalizePhase1Records } = loadFinanceLedger();
+  const records = normalizePhase1Records({
+    expenses: [
+      {
+        id: "legacy-expense",
+        date: "2026-06-14",
+        category: "Utilities",
+        supplier: "TNB",
+        amount: 850,
+        receiptStatus: "Missing",
+        approved: true,
+        notes: "Legacy expense"
+      },
+      {
+        id: "paid-expense",
+        remoteId: "4f0f86f0-657e-4ed8-9d51-cf72db4e0f9a",
+        date: "2026-06-15",
+        category: "Utilities",
+        supplier: "TNB",
+        amount: 900,
+        receiptStatus: "Missing",
+        approved: true,
+        paidAt: "2026-06-15T09:00:00.000Z",
+        notes: "Paid expense"
+      }
+    ]
+  });
+
+  assert.equal(records.expenses[0].paid, false);
+  assert.equal(records.expenses[1].paid, true);
 });

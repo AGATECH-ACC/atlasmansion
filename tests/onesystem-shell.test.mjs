@@ -26,11 +26,10 @@ test("Every sidebar tab has a nested module list", () => {
 
 	for (const childLabel of [
 	  "Company Dashboard",
-	  "Owner cockpit",
-	  "Daily Sales Input",
-	  "People CRM",
-	  "Product Catalog",
-	  "Catering pipeline",
+	  "Daily Sales",
+	  "Customer Directory",
+	  "Menu & Products",
+	  "Catering Orders",
     "Production board",
     "Finance dashboard",
     "Expenses",
@@ -46,15 +45,13 @@ test("Every sidebar tab has a nested module list", () => {
   }
 });
 
-test("Command Center includes Company Dashboard above Owner cockpit", () => {
+test("Command Center exposes Company Dashboard without the removed Owner cockpit", () => {
   const source = shellSource();
-  const companyIndex = source.indexOf("Company Dashboard");
-  const ownerIndex = source.indexOf("Owner cockpit");
 
-  assert.ok(companyIndex > -1, "Company Dashboard should be in the Command Center child list");
-  assert.ok(ownerIndex > -1, "Owner cockpit should remain in the Command Center child list");
-  assert.ok(companyIndex < ownerIndex, "Company Dashboard should appear above Owner cockpit");
+  assert.ok(source.includes("Company Dashboard"), "Company Dashboard should be in the Command Center child list");
+  assert.equal(source.includes("Owner cockpit"), false, "Owner cockpit should be removed from the sidebar");
   assert.equal(source.includes('href: "/company-dashboard", label: "Company Dashboard"'), true);
+  assert.equal(source.includes('href="/company-dashboard"'), true, "the brand link should open Company Dashboard");
   assert.equal(source.includes('const children = moduleChildren[itemHref] ?? []'), true);
   assert.equal(source.includes("children.some((child) => isActiveChildItem(child.href, activeHref))"), true);
 });

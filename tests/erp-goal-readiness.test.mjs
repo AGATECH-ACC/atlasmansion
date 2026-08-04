@@ -5,7 +5,6 @@ import test from "node:test";
 const read = (path) => readFileSync(path, "utf8");
 
 const routePages = [
-  { route: "/", page: "app/(dashboard)/page.tsx", console: "components/onesystem/command-center-control-console.tsx" },
   { route: "/sales", page: "app/(dashboard)/sales/page.tsx", console: "components/onesystem/daily-sales-input-console.tsx" },
   { route: "/catering", page: "app/(dashboard)/catering/page.tsx", console: "components/onesystem/sales-pipeline-console.tsx" },
   { route: "/catering/[jobRef]", page: "app/(dashboard)/catering/[jobRef]/page.tsx", console: "components/onesystem/catering-job-detail-console.tsx", erpRoute: "/catering" },
@@ -33,7 +32,10 @@ test("every ERP dashboard work surface omits the removed shared work console", (
     assert.doesNotMatch(source, /ErpRouteConsole/, `${entry.route} should not mount the removed route work console`);
   }
 
-  assert.match(read("app/(dashboard)/overview/page.tsx"), /export \{ default \} from "\.\.\/page"/, "/overview should reuse the Command Center work surface");
+  assert.match(read("app/(dashboard)/page.tsx"), /redirect\("\/company-dashboard"\)/, "/ should open Company Dashboard");
+  assert.match(read("app/(dashboard)/overview/page.tsx"), /export \{ default \} from "\.\.\/page"/, "/overview should reuse the Company Dashboard redirect");
+  assert.equal(existsSync("components/onesystem/command-center-control-console.tsx"), false, "the removed Owner cockpit console should not remain");
+  assert.doesNotMatch(read("data/erp-routes.ts"), /"\/": \{/);
 });
 
 test("legacy Phase 1 admin surface is retired into the live ERP dashboard", () => {

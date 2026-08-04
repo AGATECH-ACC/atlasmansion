@@ -57,22 +57,6 @@ const standardRules = {
 };
 
 export const erpRoutes: Record<string, ErpRouteDefinition> = {
-  "/": {
-    route: "/",
-    title: "Command Center",
-    purpose: "Owner cockpit for KPIs, alerts, queue, exceptions and quick actions.",
-    sourceTables: ["feedme_daily_sales", "expenses", "catering_jobs", "approvals", "monthly_closes"],
-    workflow: ["Review alerts", "Open department record", "Approve or request correction", "Monitor impact"],
-    actions: [
-      { kind: "read", label: "View owner dashboard", role: "Owner", guardrail: "Dashboard is read-first, not a place for raw edits." },
-      { kind: "approve", label: "Open approval queue", role: "Owner", guardrail: "Approvals lock the source record.", href: "/finance" }
-    ],
-    records: [
-      { id: "ALERT-001", title: "Expenses awaiting owner approval", subtitle: "Supplier bill and payroll items", status: "Pending", owner: "Owner", nextAction: "Approve or reject", editableBy: "Owner", lockState: "Locks after decision", amount: "RM 3,100" },
-      { id: "ALERT-002", title: "Catering AR due this week", subtitle: "3 active jobs with unpaid deposits or balances", status: "Review", owner: "Manager", nextAction: "Follow up client", editableBy: "Manager", lockState: "Invoice locks after paid", amount: "RM 7,640" }
-    ],
-    editRules: [standardRules.owner, standardRules.manager, standardRules.viewer]
-  },
   "/sales": {
     route: "/sales",
     title: "Daily Sales Input",
@@ -326,5 +310,5 @@ export const erpRoutes: Record<string, ErpRouteDefinition> = {
 };
 
 export function getErpRoute(route: string) {
-  return erpRoutes[route] ?? erpRoutes["/"];
+  return erpRoutes[route] ?? erpRoutes["/sales"];
 }

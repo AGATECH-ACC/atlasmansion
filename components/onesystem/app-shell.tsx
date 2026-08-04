@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   RiArrowRightSLine,
@@ -54,15 +55,12 @@ import { activeClient, navItems } from "@/data/onesystem";
 import { DeleteConfirmationHost } from "@/lib/onesystem/delete-confirmation";
 
 const moduleChildren: Record<string, Array<{ href: string; label: string }>> = {
-  "/": [
-    { href: "/company-dashboard", label: "Company Dashboard" },
-    { href: "/", label: "Owner cockpit" }
-  ],
+  "/": [{ href: "/company-dashboard", label: "Company Dashboard" }],
   "/sales": [
-    { href: "/sales", label: "Daily Sales Input" },
-    { href: "/crm", label: "People CRM" },
-    { href: "/product", label: "Product Catalog" },
-    { href: "/catering", label: "Catering pipeline" }
+    { href: "/sales", label: "Daily Sales" },
+    { href: "/crm", label: "Customer Directory" },
+    { href: "/product", label: "Menu & Products" },
+    { href: "/catering", label: "Catering Orders" }
   ],
   "/operations": [{ href: "/operations", label: "Production board" }],
   "/finance": [
@@ -153,10 +151,17 @@ function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: st
           <SidebarMenuItem>
             <Link
               className="flex min-h-14 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm outline-hidden transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-              href="/"
+              href="/company-dashboard"
             >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
-                A
+              <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm ring-1 ring-primary/15">
+                <Image
+                  alt=""
+                  className="size-full object-cover"
+                  height={40}
+                  priority
+                  src="/brand/atlas-maison-mark.png"
+                  width={40}
+                />
               </span>
               <span className="grid min-w-0 flex-1 text-left leading-tight">
                 <span className="truncate font-semibold">{activeClient.businessName}</span>
@@ -259,8 +264,18 @@ export function OneSystemShell({
     >
       <DeleteConfirmationHost />
       <AtlasSidebar activeHref={activeHref} eyebrow={eyebrow} />
-      <SidebarInset className="min-h-svh overflow-hidden bg-[#eef0ef]">
-        <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur sm:px-6">
+      <SidebarInset className="relative min-h-svh overflow-hidden bg-[#f8f3f2]">
+        <div aria-hidden="true" className="admin-brand-watermark">
+          <Image
+            alt=""
+            className="object-contain"
+            fill
+            priority
+            sizes="(max-width: 767px) 672px, min(72vw, 896px)"
+            src="/brand/atlas-maison-mark.png"
+          />
+        </div>
+        <header className="relative z-10 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/88 px-4 backdrop-blur-md sm:px-6">
           <SidebarTrigger className="-ml-1" />
           <Separator className="mr-2 data-vertical:h-4" orientation="vertical" />
           <Breadcrumb>
@@ -276,8 +291,8 @@ export function OneSystemShell({
             </BreadcrumbList>
           </Breadcrumb>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6 [&>*]:shrink-0">
-          <Card className="rounded-[1.75rem]">
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6 [&>*]:shrink-0">
+          <Card className="rounded-[1.75rem] bg-card/95 shadow-sm backdrop-blur-sm">
             <CardHeader>
               <div>
                 <Badge className="mb-4 w-fit">{eyebrow}</Badge>

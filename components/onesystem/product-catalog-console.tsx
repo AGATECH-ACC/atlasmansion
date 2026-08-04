@@ -443,22 +443,6 @@ export function ProductCatalogConsole() {
     persist(nextRows, "Product removed from catalog.");
   }
 
-  async function seedSupabaseProducts() {
-    setSyncStatus("Syncing seeded POS products to Supabase...");
-    const result = await syncRowsToSupabase(rows, "product_catalog_seeded");
-
-    if (result.ok && "rows" in result) {
-      persist(result.rows, result.status);
-      return;
-    }
-
-    setSyncStatus(result.status);
-  }
-
-  function resetSeedCatalog() {
-    persist(seedProductCatalog, "Seeded POS product catalog restored locally.");
-  }
-
   return (
     <Card className="rounded-[1.75rem]" data-testid="product-catalog-console">
       <CardHeader>
@@ -616,8 +600,6 @@ export function ProductCatalogConsole() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button className="gap-2" onClick={openCreateProduct} type="button"><RiAddLine className="size-4" /> Add product</Button>
-            <Button className="gap-2" onClick={() => void seedSupabaseProducts()} type="button" variant="outline"><RiUploadCloud2Line className="size-4" /> Sync seed</Button>
-            <Button onClick={resetSeedCatalog} type="button" variant="outline">Restore seed</Button>
             <NativeSelect label="Product category filter" onChange={setCategoryFilter} value={categoryFilter}>
               <option value="All">All categories</option>
               {categories.map((category) => <option key={category} value={category}>{category}</option>)}
@@ -628,7 +610,7 @@ export function ProductCatalogConsole() {
 
         <div className="grid gap-3 md:hidden">
           {filteredRows.map((product) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${product.id}`}>
+            <div className="rounded-2xl border bg-background p-4" key={`mobile-${productCatalogKey(product)}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   {product.imageUrl ? (
@@ -666,7 +648,7 @@ export function ProductCatalogConsole() {
             </TableHeader>
             <TableBody>
               {filteredRows.map((product) => (
-                <TableRow key={product.id}>
+                <TableRow key={productCatalogKey(product)}>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       {product.imageUrl ? (

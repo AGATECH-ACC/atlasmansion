@@ -22,6 +22,9 @@ test("finance expenses syncs CRUD to concrete Supabase finance tables", () => {
   assert.equal(source.includes(".upsert({ name, category: expense.category, active: true }, { onConflict: \"name\" })"), true);
   assert.equal(source.includes('supabase.from("expenses").update(payload).eq("id", remoteId).select().single()'), true);
   assert.equal(source.includes('supabase.from("expenses").insert(payload).select().single()'), true);
+  assert.equal(source.includes("if (expenseError || !expenseRows?.length)"), false);
+  assert.equal(source.includes("Live Supabase: ${remoteExpenses.length} expense"), false);
+  assert.equal(source.includes('setExpenseSyncStatus("");'), true);
   assert.equal(source.includes("loadCompanyDimension(supabase)"), true);
   assert.equal(source.indexOf("const companyResult = await loadCompanyDimension(supabase)") < source.indexOf("const supplierResult = await upsertRemoteSupplier(supabase, expense)"), true);
   assert.equal(source.includes("companyDimensionMissingMessage"), true);
@@ -48,7 +51,7 @@ test("finance expenses stores receipts in a private bucket and opens signed rece
   assert.equal(source.includes(".storage"), true);
   assert.equal(source.includes(".upload(objectPath, file"), true);
   assert.equal(source.includes(".createSignedUrl(objectPath, 60 * 10)"), true);
-  assert.equal(source.includes("View receipt"), true);
+  assert.equal(source.includes("Open receipt"), true);
   assert.equal(source.includes("getPublicUrl(objectPath)"), false);
   assert.equal(schemaSource.includes("('expense-receipts', 'expense-receipts', false"), true);
   assert.equal(schemaSource.includes("expense_receipts_authenticated_read"), true);
@@ -57,24 +60,53 @@ test("finance expenses stores receipts in a private bucket and opens signed rece
   assert.equal(schemaSource.includes("expense_receipts_authenticated_delete"), true);
 });
 
-test("finance expenses filters by month tabs and uses a date picker", () => {
+test("finance expenses tracks paid and unpaid separately from P&L approval", () => {
+  const source = fs.readFileSync("components/onesystem/expense-control-console.tsx", "utf8");
+  const ledgerSource = fs.readFileSync("lib/phase1/finance-ledger.ts", "utf8");
+  const schemaSource = fs.readFileSync("supabase/schema.sql", "utf8");
+  const databaseTypes = fs.readFileSync("lib/db/types.ts", "utf8");
+
+  assert.equal(schemaSource.includes("paid_at timestamptz"), true);
+  assert.equal(databaseTypes.includes("paid_at: string | null;"), true);
+  assert.equal(ledgerSource.includes("paid: boolean;"), true);
+  assert.equal(ledgerSource.includes("paidAt?: string;"), true);
+  assert.equal(source.includes("paid_at: paidAt"), true);
+  assert.equal(source.includes("togglePayment"), true);
+  assert.equal(source.includes("expense_marked_paid"), true);
+  assert.equal(source.includes("expense_marked_unpaid"), true);
+  assert.equal(source.includes("<TableHead>Payment</TableHead>"), true);
+  assert.equal(source.includes('{expense.paid ? "Paid" : "Unpaid"}'), true);
+  assert.equal(source.includes('label="Paid"'), true);
+});
+
+test("finance expenses filters the table by its visible columns and uses a date picker", () => {
   const source = fs.readFileSync("components/onesystem/expense-control-console.tsx", "utf8");
 
-  assert.equal(source.includes('import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";'), true);
+  assert.equal(source.includes('import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";'), false);
+  assert.equal(source.includes("<Tabs"), false);
+  assert.equal(source.includes('data-testid="expense-table-filters"'), true);
   assert.equal(source.includes("expenseMonthKey"), true);
   assert.equal(source.includes("monthTabLabel"), true);
   assert.equal(source.includes('const [activeMonth, setActiveMonth] = useState("all");'), true);
-  assert.equal(source.includes("const filteredRecords = useMemo<Phase1Records>"), true);
-  assert.equal(source.includes("records.feedmeSales.filter((sale) => expenseMonthKey(sale.date) === activeMonth)"), true);
-  assert.equal(source.includes("records.cateringJobs.filter((job) => expenseMonthKey(job.eventDate) === activeMonth)"), true);
-  assert.equal(source.includes("records.wastageLogs.filter((log) => expenseMonthKey(log.date) === activeMonth)"), true);
-  assert.equal(source.includes("const filteredPnl = useMemo(() => calculateProfitAndLoss(filteredRecords), [filteredRecords]);"), true);
-  assert.equal(source.includes("const activeFilterLabel = activeMonth === \"all\" ? \"all months\" : monthTabLabel(activeMonth);"), true);
+  assert.equal(source.includes('const [companyFilter, setCompanyFilter] = useState("all");'), true);
+  assert.equal(source.includes('const [supplierFilter, setSupplierFilter] = useState("all");'), true);
+  assert.equal(source.includes('const [receiptFilter, setReceiptFilter] = useState("all");'), true);
+  assert.equal(source.includes('const [approvalFilter, setApprovalFilter] = useState("all");'), true);
+  assert.equal(source.includes('const [paymentFilter, setPaymentFilter] = useState("all");'), true);
+  assert.equal(source.includes('const [expenseSearch, setExpenseSearch] = useState("");'), true);
+  assert.equal(source.includes('label="Filter expenses by month"'), true);
+  assert.equal(source.includes('label="Filter expenses by company"'), true);
+  assert.equal(source.includes('label="Filter expenses by supplier"'), true);
+  assert.equal(source.includes('label="Filter expenses by receipt"'), true);
+  assert.equal(source.includes('label="Filter expenses by P&amp;L status"'), true);
+  assert.equal(source.includes('label="Filter expenses by payment"'), true);
+  assert.equal(source.includes('aria-label="Search expenses"'), true);
+  assert.equal(source.includes("const filteredRecords = useMemo<Phase1Records>"), false);
+  assert.equal(source.includes("calculateProfitAndLoss"), false);
   assert.equal(source.includes("filteredExpenseSummary.capturedTotal"), true);
   assert.equal(source.includes("filteredExpenseSummary.receiptCoveragePercent"), true);
-  assert.equal(source.includes("Page filter: {activeFilterLabel}"), true);
-  assert.equal(source.includes("Current filter: {activeFilterLabel}"), true);
-  assert.equal(source.includes("filteredPnl.totalRevenue"), true);
+  assert.equal(source.includes("Page filter:"), false);
+  assert.equal(source.includes("Expense Impact On P&L"), false);
   assert.equal(source.includes("formatMoneyInput"), true);
   assert.equal(source.includes("normalizeMoneyDraft"), true);
   assert.equal(source.includes('aria-label="Expense amount"'), true);
@@ -88,7 +120,7 @@ test("finance expenses filters by month tabs and uses a date picker", () => {
   assert.equal(source.includes('href="/supplier"'), true);
   assert.equal(source.includes("Manage suppliers"), true);
   assert.equal(source.includes("filteredExpenses.map"), true);
-  assert.equal(source.includes("No expenses in this month."), true);
+  assert.equal(source.includes("No expenses match these filters."), true);
   assert.equal(source.includes('<Input type="date"'), true);
 });
 

@@ -231,6 +231,7 @@ export type Expense = {
   entered_by: string | null;
   approved_by: string | null;
   approved_at: string | null;
+  paid_at: string | null;
   created_at: string;
 };
 
@@ -375,6 +376,14 @@ export type Supplier = {
   email: string | null;
   active: boolean;
   created_at: string;
+};
+
+export type SupplierCategory = {
+  id: string;
+  name: string;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
 };
 
 export type InventoryItem = {
@@ -655,6 +664,7 @@ type AtlasSchema = {
     payment_breakdowns: AnyTable;
     expenses: Table<Expense>;
     company_allocations: Table<CompanyAllocation>;
+    supplier_categories: Table<SupplierCategory>;
     suppliers: Table<Supplier>;
     supplier_bills: Table<SupplierBill>;
     payouts: Table<Payout>;

@@ -26,7 +26,6 @@ export type ClientConfig = {
   };
   copy: {
     sidebarDescription: string;
-    commandCenterDescription: string;
   };
 };
 
@@ -61,9 +60,7 @@ export const clients: Record<ClientKey, ClientConfig> = {
       ownerApprovalRequiredFor: ["payouts", "supplier_bills", "large_expenses", "month_close", "invoice_write_offs"]
     },
     copy: {
-      sidebarDescription: "Reusable operating system, configured for Atlas Maison as the first client.",
-      commandCenterDescription:
-        "One cockpit for messy inputs, clean records, owner approvals, P&L, AR, outlet performance and operating alerts."
+      sidebarDescription: "Reusable operating system, configured for Atlas Maison as the first client."
     }
   }
 };
