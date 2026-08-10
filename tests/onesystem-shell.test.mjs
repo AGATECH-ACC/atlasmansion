@@ -65,6 +65,14 @@ test("Sidebar module lists can be collapsed and expanded", () => {
   assert.equal(source.includes("group-open/module:rotate-90"), true, "toggle chevron should indicate expanded state");
 });
 
+test("Sidebar footer identifies AGA OneSystem support and the current package version", () => {
+  const source = shellSource();
+
+  assert.equal(source.includes("{activeClient.platformName} support"), true);
+  assert.equal(source.includes("Version control"), true);
+  assert.equal(source.includes("v{packageInfo.version}"), true);
+});
+
 test("Sidebar removes shortcut children that jump into unrelated pages", () => {
   const source = shellSource();
 

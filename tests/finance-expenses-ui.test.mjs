@@ -105,10 +105,15 @@ test("finance expenses filters the table by its visible columns and uses a date 
   assert.equal(source.includes("calculateProfitAndLoss"), false);
   assert.equal(source.includes("filteredExpenseSummary.capturedTotal"), true);
   assert.equal(source.includes("filteredExpenseSummary.receiptCoveragePercent"), true);
+  assert.equal(source.includes("function moneyWithCents"), true);
+  assert.equal(source.includes("minimumFractionDigits: 2"), true);
+  assert.equal(source.match(/moneyWithCents\(expense\.amount\)/g)?.length, 2);
   assert.equal(source.includes("Page filter:"), false);
   assert.equal(source.includes("Expense Impact On P&L"), false);
   assert.equal(source.includes("formatMoneyInput"), true);
   assert.equal(source.includes("normalizeMoneyDraft"), true);
+  assert.equal(source.includes('if (decimalIndex < 0) return formattedWhole;'), true);
+  assert.equal(source.includes('return `${formattedWhole}.${decimal}`;'), true);
   assert.equal(source.includes('aria-label="Expense amount"'), true);
   assert.equal(source.includes('className="flex h-9 overflow-hidden rounded-4xl border border-input bg-input/30'), true);
   assert.equal(source.includes('className="flex h-full w-12 shrink-0 items-center justify-center'), true);
@@ -132,10 +137,26 @@ test("finance expenses previews selected receipt uploads before saving", () => {
   assert.equal(source.includes("URL.revokeObjectURL(previewUrl)"), true);
   assert.equal(source.includes('data-testid="expense-receipt-preview"'), true);
   assert.equal(source.includes("Receipt upload preview"), true);
-  assert.equal(source.includes('receiptFile?.type.startsWith("image/")'), true);
-  assert.equal(source.includes("<iframe"), true);
+  assert.equal(source.includes('actionLabel="View upload"'), true);
+  assert.equal(source.includes('receiptPreviewUrl || receiptPreviewUrls[draft.id]'), true);
+  assert.equal(source.includes('receiptFile || canViewReceipt(draft) ? "Replace receipt" : "Upload receipt"'), true);
   assert.equal(source.includes("Bucket: ${expenseReceiptBucket}"), false);
   assert.equal(source.includes("draft.receiptStoragePath || `Bucket:"), false);
+});
+
+test("finance expense rows show image thumbnails and first-page PDF previews", () => {
+  const source = fs.readFileSync("components/onesystem/expense-control-console.tsx", "utf8");
+
+  assert.equal(source.includes("function ReceiptPreview"), true);
+  assert.equal(source.includes('data-testid="expense-receipt-thumbnail"'), true);
+  assert.equal(source.includes('kind === "image"'), true);
+  assert.equal(source.includes('kind === "pdf"'), true);
+  assert.equal(source.includes("First page preview of ${fileName}"), true);
+  assert.equal(source.includes("const [receiptPreviewUrls, setReceiptPreviewUrls]"), true);
+  assert.equal(source.includes("const [receiptPreviewRefreshKey, setReceiptPreviewRefreshKey]"), true);
+  assert.equal(source.includes("loadPrivateReceiptPreviews"), true);
+  assert.equal(source.includes(".createSignedUrls(privateExpenses.map"), true);
+  assert.equal(source.includes("setReceiptPreviewRefreshKey((current) => current + 1)"), true);
 });
 
 test("finance expenses labels custom company split inputs clearly", () => {

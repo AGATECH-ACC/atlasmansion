@@ -32,6 +32,7 @@ import {
   CardTitle
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import packageInfo from "@/package.json";
 import {
   Sidebar,
   SidebarContent,
@@ -228,9 +229,13 @@ function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: st
         <div className="rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-3 text-xs text-sidebar-foreground/75">
           <div className="mb-2 flex items-center gap-2 font-medium text-sidebar-foreground">
             <RiBuilding2Line />
-            <span>{activeClient.brandShortName} workspace</span>
+            <span>{activeClient.platformName} support</span>
           </div>
           <p>{activeClient.copy.sidebarDescription}</p>
+          <div className="mt-3 flex items-center justify-between border-t border-sidebar-border pt-2 text-[11px]">
+            <span>Version control</span>
+            <span className="font-mono font-medium text-sidebar-foreground">v{packageInfo.version}</span>
+          </div>
         </div>
       </SidebarFooter>
       <SidebarRail />

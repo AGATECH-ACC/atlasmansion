@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { RiAddLine, RiCheckboxCircleLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiSave3Line, RiUploadCloud2Line } from "@remixicon/react";
+import { RiAddLine, RiCheckboxCircleLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileTextLine, RiImageLine, RiSave3Line, RiUploadCloud2Line } from "@remixicon/react";
 import { useEffect, useMemo, useState } from "react";
 
 import { MetricCard } from "@/components/onesystem/app-shell";
@@ -128,6 +128,97 @@ function canViewReceipt(expense: Pick<ExpenseRecord, "receiptStoragePath" | "rec
   return Boolean(receiptObjectPath(expense) || expense.receiptUrl);
 }
 
+function receiptDisplayName(expense: Pick<ExpenseRecord, "receiptFileName" | "receiptStoragePath" | "receiptUrl">) {
+  const reference = expense.receiptFileName || expense.receiptStoragePath || expense.receiptUrl || "Receipt";
+  const withoutQuery = reference.split(/[?#]/)[0];
+  const finalSegment = withoutQuery.split("/").pop();
+
+  if (!finalSegment) return "Receipt";
+
+  try {
+    return decodeURIComponent(finalSegment);
+  } catch {
+    return finalSegment;
+  }
+}
+
+function receiptPreviewKind(expense: Pick<ExpenseRecord, "receiptFileName" | "receiptStoragePath" | "receiptUrl">) {
+  const reference = [expense.receiptFileName, expense.receiptStoragePath, expense.receiptUrl]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  if (reference.includes("data:application/pdf") || /\.pdf(?:[?#\s]|$)/.test(reference)) return "pdf";
+  if (reference.includes("data:image/") || /\.(?:avif|gif|heic|heif|jpe?g|png|webp)(?:[?#\s]|$)/.test(reference)) return "image";
+  return "file";
+}
+
+function ReceiptPreview({
+  expense,
+  previewUrl,
+  onOpen,
+  actionLabel = "Open receipt"
+}: {
+  expense: Pick<ExpenseRecord, "id" | "receiptFileName" | "receiptStoragePath" | "receiptUrl">;
+  previewUrl?: string;
+  onOpen: () => void;
+  actionLabel?: string;
+}) {
+  const fileName = receiptDisplayName(expense);
+  const kind = receiptPreviewKind(expense);
+  const [mediaFailed, setMediaFailed] = useState(false);
+
+  useEffect(() => {
+    setMediaFailed(false);
+  }, [previewUrl]);
+
+  if (!previewUrl && !canViewReceipt(expense)) {
+    return <span className="text-sm text-muted-foreground">No receipt</span>;
+  }
+
+  return (
+    <div className="flex min-w-36 items-center gap-2.5" data-testid="expense-receipt-thumbnail">
+      <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted/40 shadow-sm">
+        {previewUrl && kind === "image" && !mediaFailed ? (
+          // Receipt URLs can be short-lived Supabase links, so a native image is used instead of a configured remote image host.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img alt={`Preview of ${fileName}`} className="h-full w-full bg-white object-contain" loading="lazy" onError={() => setMediaFailed(true)} src={previewUrl} />
+        ) : null}
+        {previewUrl && kind === "pdf" && !mediaFailed ? (
+          <iframe
+            aria-label={`First page preview of ${fileName}`}
+            className="pointer-events-none h-full w-full bg-white"
+            loading="lazy"
+            onError={() => setMediaFailed(true)}
+            src={`${previewUrl}#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH`}
+            title={`First page preview of ${fileName}`}
+          />
+        ) : null}
+        {!previewUrl || kind === "file" || mediaFailed ? (
+          <div className="grid h-full place-items-center text-muted-foreground">
+            {kind === "image" ? <RiImageLine aria-hidden="true" className="size-5" /> : <RiFileTextLine aria-hidden="true" className="size-5" />}
+          </div>
+        ) : null}
+        <button
+          aria-label={`${actionLabel} ${fileName}`}
+          className="absolute inset-0 rounded-lg outline-none ring-primary/50 transition hover:bg-foreground/5 focus-visible:ring-2"
+          onClick={onOpen}
+          type="button"
+        >
+          <span className="sr-only">{actionLabel} {fileName}</span>
+        </button>
+      </div>
+      <div className="min-w-0">
+        <div className="max-w-28 truncate text-xs font-medium" title={fileName}>{fileName}</div>
+        <Button className="h-auto p-0 text-xs" onClick={onOpen} size="sm" variant="link">
+          <RiExternalLinkLine data-icon="inline-start" />
+          {actionLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function isMissingAttachmentCompatibilityColumn(error: { message?: string } | null | undefined) {
   return Boolean(error?.message && (
     error.message.includes("owner_record_key") ||
@@ -182,6 +273,15 @@ function money(value: number) {
   }).format(value);
 }
 
+function moneyWithCents(value: number) {
+  return new Intl.NumberFormat("en-MY", {
+    style: "currency",
+    currency: "MYR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
 function numberValue(value: string) {
   const parsed = Number(value.replace(/,/g, "").replace(/^RM\s*/i, ""));
   return Number.isFinite(parsed) ? parsed : 0;
@@ -203,19 +303,19 @@ function formatMoneyInput(value: string | number) {
 
 function normalizeMoneyDraft(value: string) {
   const cleaned = value.replace(/[^0-9.]/g, "");
-  const [whole = "", ...decimalParts] = cleaned.split(".");
-  const decimal = decimalParts.join("").slice(0, 2);
-  const normalized = decimalParts.length ? `${whole || "0"}.${decimal}` : whole;
-  const parsed = Number(normalized);
+  if (!cleaned) return "";
 
-  if (!Number.isFinite(parsed)) {
-    return "";
-  }
+  const decimalIndex = cleaned.indexOf(".");
+  const whole = (decimalIndex >= 0 ? cleaned.slice(0, decimalIndex) : cleaned) || "0";
+  const parsedWhole = Number(whole);
 
-  return new Intl.NumberFormat("en-MY", {
-    minimumFractionDigits: decimalParts.length ? decimal.length : 0,
-    maximumFractionDigits: decimalParts.length ? decimal.length : 0
-  }).format(parsed);
+  if (!Number.isFinite(parsedWhole)) return "";
+
+  const formattedWhole = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 0 }).format(parsedWhole);
+  if (decimalIndex < 0) return formattedWhole;
+
+  const decimal = cleaned.slice(decimalIndex + 1).replaceAll(".", "").slice(0, 2);
+  return `${formattedWhole}.${decimal}`;
 }
 
 function nextExpenseId(rows: Array<{ id: string }>) {
@@ -478,6 +578,8 @@ export function ExpenseControlConsole() {
   const [expenseSearch, setExpenseSearch] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState("");
+  const [receiptPreviewUrls, setReceiptPreviewUrls] = useState<Record<string, string>>({});
+  const [receiptPreviewRefreshKey, setReceiptPreviewRefreshKey] = useState(0);
   const [receiptError, setReceiptError] = useState("");
   const [receiptViewStatus, setReceiptViewStatus] = useState("");
   const [expenseSyncStatus, setExpenseSyncStatus] = useState("");
@@ -560,6 +662,62 @@ export function ExpenseControlConsole() {
 
     return () => URL.revokeObjectURL(previewUrl);
   }, [receiptFile]);
+
+  useEffect(() => {
+    let active = true;
+    const viewableExpenses = records.expenses.filter(canViewReceipt);
+    const directUrls = Object.fromEntries(
+      viewableExpenses
+        .filter((expense) => Boolean(expense.receiptUrl))
+        .map((expense) => [expense.id, expense.receiptUrl as string])
+    );
+    const privateExpenses = viewableExpenses
+      .map((expense) => ({ expense, objectPath: receiptObjectPath(expense) }))
+      .filter((entry): entry is { expense: ExpenseRecord; objectPath: string } => Boolean(entry.objectPath));
+
+    setReceiptPreviewUrls(directUrls);
+
+    if (!privateExpenses.length) {
+      return () => {
+        active = false;
+      };
+    }
+
+    async function loadPrivateReceiptPreviews() {
+      const supabase = createBrowserSupabaseClient();
+      if (!supabase || !(await getSupabaseSession(supabase))) return;
+
+      const expenseIdByPath = new Map(privateExpenses.map(({ expense, objectPath }) => [objectPath, expense.id]));
+      const { data, error } = await supabase.storage
+        .from(expenseReceiptBucket)
+        .createSignedUrls(privateExpenses.map(({ objectPath }) => objectPath), 60 * 15);
+
+      if (!active || error || !data) return;
+
+      const signedUrls = data.flatMap((receipt) => {
+        const expenseId = receipt.path ? expenseIdByPath.get(receipt.path) : undefined;
+
+        return expenseId && receipt.signedUrl && !receipt.error
+          ? [[expenseId, receipt.signedUrl] as const]
+          : [];
+      });
+
+      setReceiptPreviewUrls({
+        ...directUrls,
+        ...Object.fromEntries(signedUrls)
+      });
+    }
+
+    void loadPrivateReceiptPreviews();
+    const refreshTimer = window.setTimeout(() => {
+      setReceiptPreviewRefreshKey((current) => current + 1);
+    }, 60 * 10 * 1000);
+
+    return () => {
+      active = false;
+      window.clearTimeout(refreshTimer);
+    };
+  }, [receiptPreviewRefreshKey, records.expenses]);
 
   function updateRecords(updater: (current: Phase1Records) => Phase1Records) {
     setRecords((current) => updater(current));
@@ -1215,7 +1373,7 @@ export function ExpenseControlConsole() {
                     ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <span className="text-xl font-semibold">{money(expense.amount)}</span>
+                    <span className="text-xl font-semibold">{moneyWithCents(expense.amount)}</span>
                     <Button onClick={() => openEditExpense(expense)} size="sm" variant="outline">
                       <RiEditLine data-icon="inline-start" />
                       Edit
@@ -1229,10 +1387,11 @@ export function ExpenseControlConsole() {
                       {expense.paid ? "Mark unpaid" : "Mark paid"}
                     </Button>
                     {canViewReceipt(expense) ? (
-                      <Button onClick={() => void viewReceipt(expense)} size="sm" variant="outline">
-                        <RiExternalLinkLine data-icon="inline-start" />
-                        Open receipt
-                      </Button>
+                      <ReceiptPreview
+                        expense={expense}
+                        onOpen={() => void viewReceipt(expense)}
+                        previewUrl={receiptPreviewUrls[expense.id]}
+                      />
                     ) : null}
                     <Button onClick={() => void deleteExpense(expense)} size="sm" variant="destructive">
                       <RiDeleteBinLine data-icon="inline-start" />
@@ -1272,18 +1431,11 @@ export function ExpenseControlConsole() {
                       <TableCell>{allocationLabel(expense.companyAllocations ?? defaultCompanyAllocations)}</TableCell>
                       <TableCell>{expense.supplier || "No supplier"}</TableCell>
                       <TableCell className="whitespace-normal">
-                        <div>{canViewReceipt(expense) ? "Attached" : "Missing"}</div>
-                        {canViewReceipt(expense) && (expense.receiptFileName || expense.receiptStoragePath) ? (
-                          <div className="max-w-72 text-xs text-muted-foreground">
-                            {expense.receiptFileName || expense.receiptStoragePath}
-                          </div>
-                        ) : null}
-                        {canViewReceipt(expense) ? (
-                          <Button className="h-auto p-0" onClick={() => void viewReceipt(expense)} size="sm" variant="link">
-                            <RiExternalLinkLine data-icon="inline-start" />
-                            Open receipt
-                          </Button>
-                        ) : null}
+                        <ReceiptPreview
+                          expense={expense}
+                          onOpen={() => void viewReceipt(expense)}
+                          previewUrl={receiptPreviewUrls[expense.id]}
+                        />
                       </TableCell>
                       <TableCell>
                         <Badge variant={expense.approved ? "secondary" : "default"}>
@@ -1300,7 +1452,7 @@ export function ExpenseControlConsole() {
                           {expense.paid ? "Paid" : "Unpaid"}
                         </Button>
                       </TableCell>
-                      <TableCell className="text-right font-semibold">{money(expense.amount)}</TableCell>
+                      <TableCell className="text-right font-semibold">{moneyWithCents(expense.amount)}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-2">
                           <Button onClick={() => openEditExpense(expense)} size="sm" variant="outline">
@@ -1372,7 +1524,7 @@ export function ExpenseControlConsole() {
                       className="h-full min-w-0 flex-1 bg-transparent px-3 text-right text-sm font-medium tabular-nums outline-none"
                       inputMode="decimal"
                       onBlur={() => setDraft((current) => ({ ...current, amount: formatMoneyInput(current.amount) }))}
-                      onChange={(event) => setDraft({ ...draft, amount: normalizeMoneyDraft(event.target.value) })}
+                      onChange={(event) => setDraft((current) => ({ ...current, amount: normalizeMoneyDraft(event.target.value) }))}
                       placeholder="0.00"
                       value={draft.amount}
                     />
@@ -1382,7 +1534,7 @@ export function ExpenseControlConsole() {
                   <div className="grid gap-2 rounded-3xl border border-input bg-input/30 p-3">
                     <label className="flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-4xl border border-dashed border-border bg-background/60 px-3 text-sm font-medium">
                       <RiUploadCloud2Line data-icon="inline-start" />
-                      <span>{receiptFile ? "Replace receipt" : "Upload receipt"}</span>
+                      <span>{receiptFile || canViewReceipt(draft) ? "Replace receipt" : "Upload receipt"}</span>
                       <Input
                         accept="image/*,application/pdf"
                         className="sr-only"
@@ -1391,35 +1543,23 @@ export function ExpenseControlConsole() {
                         type="file"
                       />
                     </label>
-                    <div className="grid gap-1 text-xs text-muted-foreground">
-                      <span>{draft.receiptFileName || "No receipt file selected"}</span>
-                    </div>
-                    {receiptPreviewUrl ? (
-                      <div className="grid gap-2 rounded-2xl border bg-background p-2" data-testid="expense-receipt-preview">
-                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                          <span>Upload preview</span>
-                          <Button asChild size="sm" variant="outline">
-                            <a href={receiptPreviewUrl} rel="noreferrer" target="_blank">
-                              <RiExternalLinkLine data-icon="inline-start" />
-                              Open
-                            </a>
-                          </Button>
-                        </div>
-                        {receiptFile?.type.startsWith("image/") ? (
-                          <img
-                            alt="Receipt upload preview"
-                            className="max-h-72 w-full rounded-xl object-contain"
-                            src={receiptPreviewUrl}
-                          />
-                        ) : (
-                          <iframe
-                            className="h-72 w-full rounded-xl border bg-background"
-                            src={receiptPreviewUrl}
-                            title="Receipt upload preview"
-                          />
-                        )}
+                    {receiptPreviewUrl || canViewReceipt(draft) ? (
+                      <div aria-label="Receipt upload preview" className="rounded-2xl border bg-background p-2" data-testid="expense-receipt-preview">
+                        <ReceiptPreview
+                          actionLabel="View upload"
+                          expense={draft}
+                          onOpen={() => {
+                            if (receiptPreviewUrl) {
+                              window.open(receiptPreviewUrl, "_blank", "noopener,noreferrer");
+                              return;
+                            }
+
+                            void viewReceipt(formToExpense(draft, records));
+                          }}
+                          previewUrl={receiptPreviewUrl || receiptPreviewUrls[draft.id]}
+                        />
                       </div>
-                    ) : null}
+                    ) : <span className="text-xs text-muted-foreground">No receipt file selected</span>}
                   </div>
                 </Field>
                 <Field label="Company split">
