@@ -1,4 +1,4 @@
-export type EventSalesType = "Catering" | "Gift Box" | "Full Moon";
+export type EventSalesType = "Catering" | "Gift Box" | "Full Moon" | "Supply";
 export type EventCustomerSource = "Atlas" | "Atlantis";
 
 export type EventSaleRow = {
@@ -10,7 +10,7 @@ export type EventSaleRow = {
 };
 
 export const EVENT_SALES_STORAGE_KEY = "atlas-maison-event-sales";
-export const eventSalesTypes: EventSalesType[] = ["Catering", "Gift Box", "Full Moon"];
+export const eventSalesTypes: EventSalesType[] = ["Catering", "Gift Box", "Full Moon", "Supply"];
 export const eventCustomerSources: EventCustomerSource[] = ["Atlantis", "Atlas"];
 
 export function todayIso() {
