@@ -1,3 +1,4 @@
+import type { FinanceLine, FinanceReview } from "@/lib/onesystem/finance-report";
 export type AppRole = "owner" | "manager" | "staff" | "accountant" | "viewer";
 export type ApprovalStatus = "draft" | "pending" | "approved" | "rejected" | "voided";
 export type ImportStatus = "uploaded" | "mapped" | "reviewed" | "accepted" | "rejected";
@@ -285,6 +286,8 @@ export type Payout = {
 };
 
 export type MonthlyClose = {
+  report?: Json | null;
+  review_note?: string | null;
   id: string;
   month_start: string;
   feedme_main: number;
@@ -687,6 +690,10 @@ type AtlasSchema = {
     monthly_closes: Table<MonthlyClose>;
     finance_corrections: Table<FinanceCorrection>;
     product_categories: Table<ProductCategory>;
+    event_sales: Table<{ id: string; legacy_id: string | null; date: string; type: string; amount: number; customer_source: string; created_by: string | null; created_at: string }>;
+    finance_source_rules: Table<{ source_table: string; source_id: string; treatment: string; matched_table: string | null; matched_id: string | null; company_key: string | null; account_group: string | null; category: string | null; reason: string; reviewed_by: string | null; updated_at: string }>;
+    finance_adjustments: Table<{ id: string; date: string; company_key: string; account_group: string; category: string; amount: number; reason: string; created_by: string | null; created_at: string }>;
+    finance_close_history: Table<{id:string;close_id:string;snapshot:Json;reason:string;actor_id:string|null;created_at:string}>;
     products: Table<Product>;
     clients: Table<Client>;
     enquiries: Table<Enquiry>;
@@ -711,10 +718,12 @@ type AtlasSchema = {
     campaign_activities: Table<CampaignActivity>;
   };
   Views: {
+    finance_report_lines: View<FinanceLine>;
+    finance_review: View<FinanceReview>;
     company_finance_lines: View<CompanyFinanceLine>;
     company_pnl_monthly: View<CompanyPnlMonthly>;
   };
-  Functions: Record<string, never>;
+  Functions: { finance_report: { Args: { p_start: string; p_end: string }; Returns: Json } };
   Enums: {
     app_role: AppRole;
     approval_status: ApprovalStatus;

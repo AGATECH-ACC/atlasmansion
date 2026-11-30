@@ -16,52 +16,9 @@ test("Month close page uses editable month-close control console", () => {
   assert.equal(source.includes("ErpRouteConsole"), false);
 });
 
-test("Month close control supports snapshot editing, approval and corrections", () => {
-  const source = consoleSource();
-
-  for (const token of [
-    "Month Close Control",
-    "Month start",
-    "Atlas revenue",
-    "Atlantis revenue",
-    "Catering collected",
-    "Total costs",
-    "Outstanding AR",
-    "Net profit",
-    "Close status",
-    "Refresh from ledgers",
-    "Save draft",
-    "Close month",
-    "Request correction",
-    "Delete close",
-    "Close snapshots",
-    "Close exceptions",
-    "record-list",
-    "<Table"
-  ]) {
-    assert.equal(source.includes(token), true, `${token} should be present`);
-  }
-});
-
-test("Month close control links local ledgers, Supabase and Command Center", () => {
-  const source = consoleSource();
-
-  for (const token of [
-    "loadPhase1Records",
-    "loadLocalSales",
-    "calculateProfitAndLoss",
-    ".from(\"monthly_closes\")",
-    ".from(\"finance_corrections\")",
-    ".select(\"*\").order(\"month_start\"",
-    ".delete().eq(\"id\", snapshot.remoteId)",
-    "upsertSupabaseErpRecord",
-    "deleteSupabaseErpRecord",
-    "saveLocalErpRecords(MONTH_CLOSE_ROUTE",
-    "saveLocalErpRecords(FINANCE_ROUTE",
-    "logSupabaseErpRecordAction"
-  ]) {
-    assert.equal(source.includes(token), true, `${token} should be present`);
-  }
+test("Month close shares the calculated P&L surface instead of editable totals", () => {
+  assert.match(consoleSource(), /FinanceReportConsole monthClose/);
+  assert.doesNotMatch(consoleSource(), /updateNumber|seedPhase1Records|loadLocalSales/);
 });
 
 test("Database types include concrete month-close finance tables", () => {

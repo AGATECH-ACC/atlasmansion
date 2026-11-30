@@ -45,6 +45,6 @@ export function CustomerInvoiceOverview({ month, company, onMonthsLoaded }: { mo
       <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href="/crm">{customerCount} customers</Link></Button><Button asChild><Link href="/finance/invoices">View invoices</Link></Button></div>
     </div>
     {error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p> : loading ? <p role="status">Loading customers and invoices...</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{cards.map(card => <div className="grid gap-2 rounded-2xl border bg-muted/30 p-4" key={card.label}><p className="text-sm text-muted-foreground">{card.label}</p><p className="text-2xl font-semibold">{card.value}</p><p className="text-xs text-muted-foreground">{card.detail}</p></div>)}</div>}
-    <p className="text-xs text-muted-foreground">Customer count covers the full directory. Invoice totals are separate from POS revenue above; imported cash sales have not been reconciled against daily sales.</p>
+    <p className="text-xs text-muted-foreground">Customer count covers the full directory. Invoice totals show document/payment activity. Only eligible, reconciled invoices enter the P&L above; linked sales are counted once.</p>
   </section>;
 }

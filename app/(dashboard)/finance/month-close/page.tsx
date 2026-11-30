@@ -6,7 +6,7 @@ export default function MonthClosePage() {
     <OneSystemShell
       activeHref="/finance/month-close"
       title="Month Close"
-      description="Prepare, approve and correct immutable monthly finance snapshots from revenue, expenses, AR and supplier bill data."
+      description="Review and close monthly P&L reports. Reopen with a reason while preserving the previous report."
     >
       <MonthCloseControlConsole />
     </OneSystemShell>

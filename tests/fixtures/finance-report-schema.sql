@@ -1,0 +1,17 @@
+create role authenticated; create role anon;
+create schema auth; create schema atlas;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create type atlas.approval_status as enum('draft','pending','approved','rejected','voided');
+create table atlas.profiles(id uuid primary key, active boolean,role text);
+create table atlas.companies(id uuid primary key,company_key text,name text);
+create table atlas.outlets(id uuid primary key,company_id uuid,name text);
+create table atlas.feedme_daily_sales(id uuid primary key,date date,total_sales numeric,status atlas.approval_status,outlet_id uuid);
+create table atlas.invoices(id uuid primary key,invoice_date date,invoice_ref text,amount numeric,company_key text,status atlas.approval_status,catering_job_id uuid,external_source text,paid_at timestamptz,balance_due numeric,updated_at timestamptz,pdf_url text);
+create table atlas.catering_jobs(id uuid primary key,event_date date,created_at timestamptz,job_ref text,total_amount numeric,status text,deposit_paid_at date,deposit_amount numeric,balance_paid_at date,balance_amount numeric);
+create table atlas.expenses(id uuid primary key,date date,description text,category text,amount numeric,status atlas.approval_status);
+create table atlas.company_allocations(id uuid primary key,owner_table text,owner_id uuid,company_id uuid,allocation_percent numeric);
+create table atlas.suppliers(id uuid primary key,name text);
+create table atlas.supplier_bills(id uuid primary key,bill_date date,supplier_id uuid,amount numeric,status atlas.approval_status);
+create table atlas.monthly_closes(id uuid primary key default gen_random_uuid(),month_start date unique,feedme_main numeric,feedme_kiosk numeric,catering_collected numeric,total_expenses numeric,outstanding_ar numeric,net_profit numeric,status atlas.approval_status,closed_at timestamptz,closed_by uuid);
+grant usage on schema atlas,auth to authenticated;
+grant all on all tables in schema atlas to authenticated;

@@ -66,11 +66,9 @@ test("company allocation controls are wired into catering, expenses, dashboard a
     "Custom split",
     "company_allocations",
     "company_pnl_monthly",
-    "company_finance_lines",
     "allocationLabel",
     "validateCompanyAllocations",
-    "Atlas revenue",
-    "Atlantis revenue"
+    "approved and reconciled sales"
   ]) {
     assert.equal(combined.includes(token), true, `${token} should be present`);
   }

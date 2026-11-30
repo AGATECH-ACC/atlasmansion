@@ -451,6 +451,10 @@ export function FinanceControlConsole() {
   }
 
   async function syncFinanceRecord(record: FinanceControlRecord, nextRows: FinanceControlRecord[]) {
+    if (record.recordType === "month_close_review") {
+      const status = "Use Month close to prepare and close a calculated report.";
+      setSyncStatus(status); return { ok: false, rows: nextRows, status };
+    }
     const supabase = createBrowserSupabaseClient();
     const session = supabase ? await getSupabaseSession(supabase) : null;
 
@@ -517,26 +521,6 @@ export function FinanceControlConsole() {
       remoteId = result.data?.id ? String(result.data.id) : remoteId;
     }
 
-    if (record.recordType === "month_close_review") {
-      const result = await supabase
-        .from("monthly_closes")
-        .upsert({
-          month_start: record.recordDate.slice(0, 7) + "-01",
-          feedme_main: 0,
-          feedme_kiosk: 0,
-          catering_collected: 0,
-          total_expenses: 0,
-          outstanding_ar: 0,
-          net_profit: record.amount,
-          status: record.status,
-          closed_by: record.status === "approved" ? session.user.id : null,
-          closed_at: record.status === "approved" ? new Date().toISOString() : null
-        }, { onConflict: "month_start" })
-        .select()
-        .single();
-      remoteOk = !result.error && Boolean(result.data);
-      remoteId = result.data?.id ? String(result.data.id) : remoteId;
-    }
 
     if (!remoteOk || !remoteId) {
       const status = "Finance record not saved. Supabase finance write failed.";
@@ -710,7 +694,7 @@ export function FinanceControlConsole() {
         >
           <section className="grid gap-3 rounded-2xl border bg-background p-4 md:grid-cols-2 xl:grid-cols-6">
             <NativeSelect label="Finance record type" onChange={(value) => updateDraft("recordType", value)} value={draft.recordType}>
-              {Object.entries(recordTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {Object.entries(recordTypeLabels).filter(([value]) => value !== "month_close_review" && value !== "correction").map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </NativeSelect>
             <Input aria-label="Finance reference" onChange={(event) => updateDraft("reference", event.target.value)} placeholder="Reference" value={draft.reference} />
             <Input aria-label="Payee or record name" className="xl:col-span-2" onChange={(event) => updateDraft("payeeName", event.target.value)} placeholder="Payee or record name" value={draft.payeeName} />
@@ -747,7 +731,7 @@ export function FinanceControlConsole() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-semibold">Finance queue list</h3>
-            <p className="text-sm text-muted-foreground">Each finance row can be edited, approved, moved back to draft or deleted here.</p>
+            <p className="text-sm text-muted-foreground">Manage supplier bills and payouts here. Use P&L adjustments for profit corrections; payouts settle balances and do not add another expense.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Button className="gap-2" onClick={openCreateRecord} type="button">
@@ -793,10 +777,11 @@ export function FinanceControlConsole() {
                   <TableCell><Badge className={statusClass(record.status)} variant="secondary">{record.status}</Badge></TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
+                      {record.recordType === "month_close_review" ? <Button asChild size="sm" variant="outline"><a href="/finance/month-close">Review month close</a></Button> : <>
                       <Button onClick={() => editRecord(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button onClick={() => void updateRecord(record, { status: "approved", nextAction: "Locked for reporting" })} size="sm" type="button" variant="outline">Approve</Button>
                       <Button onClick={() => void updateRecord(record, { status: "draft", nextAction: "Review finance record" })} size="sm" type="button" variant="outline">Move draft</Button>
-                      <Button className="text-destructive" onClick={() => void deleteRecord(record)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
+                      <Button className="text-destructive" onClick={() => void deleteRecord(record)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button></>}
                     </div>
                   </TableCell>
                 </TableRow>

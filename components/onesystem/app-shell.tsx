@@ -67,6 +67,7 @@ const moduleChildren: Record<string, Array<{ href: string; label: string }>> = {
   "/operations": [{ href: "/operations", label: "Production board" }],
   "/finance": [
     { href: "/finance", label: "Finance dashboard" },
+    { href: "/finance/pnl", label: "Profit & Loss" },
     { href: "/finance/expenses", label: "Expenses" },
     { href: "/finance/invoices", label: "Invoices" },
     { href: "/supplier", label: "Supplier Management" },

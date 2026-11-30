@@ -1,6 +1,5 @@
 import "server-only";
 
-import { expenses, getFinancials } from "@/data/onesystem";
 import type { FinanceCorrection, Payout, SupplierBill } from "@/lib/db/types";
 import { expenseDraftSchema, type FeedMeImportRow } from "@/lib/input/validation";
 import { requestApproval } from "@/lib/onesystem/shared";
@@ -10,33 +9,15 @@ export async function getFinanceDashboard(client?: ServerSupabaseClient | null) 
   const supabase = client ?? createServerSupabaseClient();
 
   if (!supabase) {
-    return { source: "static" as const, financials: getFinancials(), expenses };
+    throw new Error("Connect to finance to load the live report.");
   }
 
-  const [{ data: sales }, { data: approvedExpenses }] = await Promise.all([
-    supabase.from("feedme_daily_sales").select("*").in("status", ["approved", "pending"]),
-    supabase.from("expenses").select("*").in("status", ["approved", "pending"])
-  ]);
+  const { data, error } = await supabase.from("company_pnl_monthly").select("*").eq("company_key", "combined");
+  if (error) throw error;
+  const rows = data ?? [];
+  const sum = (key: "total_revenue" | "total_expenses" | "net_profit" | "outstanding_ar") => rows.reduce((n, r) => n + Number(r[key]), 0);
+  return { source: "supabase" as const, financials: { revenue: sum("total_revenue"), expensesTotal: sum("total_expenses"), netProfit: sum("net_profit"), outstandingAR: sum("outstanding_ar"), mainRevenue: 0, kioskRevenue: 0, cateringCollected: 0, debtExposure: 0 }, expenses: [] };
 
-  const salesRows = (sales ?? []) as Array<{ total_sales?: number }>;
-  const expenseRows = (approvedExpenses ?? []) as Array<{ amount?: number }>;
-  const revenue = salesRows.reduce((sum, row) => sum + Number(row.total_sales ?? 0), 0);
-  const expensesTotal = expenseRows.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
-
-  return {
-    source: "supabase" as const,
-    financials: {
-      revenue,
-      expensesTotal,
-      netProfit: revenue - expensesTotal,
-      outstandingAR: 0,
-      mainRevenue: revenue,
-      kioskRevenue: 0,
-      cateringCollected: 0,
-      debtExposure: 400000
-    },
-    expenses: expenseRows
-  };
 }
 
 export function validateFeedMeTotals(row: FeedMeImportRow) {
@@ -134,17 +115,12 @@ export async function approvePayout(payoutId: string, approvedBy?: string, clien
 }
 
 export async function generateMonthCloseSnapshot(monthStart: string, client?: ServerSupabaseClient | null) {
-  const dashboard = await getFinanceDashboard(client);
-  return {
-    month_start: monthStart,
-    feedme_main: dashboard.financials.mainRevenue,
-    feedme_kiosk: dashboard.financials.kioskRevenue,
-    catering_collected: dashboard.financials.cateringCollected,
-    total_expenses: dashboard.financials.expensesTotal,
-    outstanding_ar: dashboard.financials.outstandingAR,
-    net_profit: dashboard.financials.netProfit,
-    status: "draft" as const
-  };
+  const supabase = client ?? createServerSupabaseClient();
+  if (!supabase) throw new Error("Connect to finance before preparing a month close.");
+  const { data, error } = await supabase.from("monthly_closes").upsert({ month_start: monthStart, status: "draft" }, { onConflict: "month_start" }).select().single();
+  if (error) throw error;
+  return data;
+
 }
 
 export async function approveMonthClose(monthCloseId: string, closedBy?: string, client?: ServerSupabaseClient | null) {

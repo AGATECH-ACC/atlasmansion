@@ -3,6 +3,7 @@ export type EventCustomerSource = "Atlas" | "Atlantis";
 
 export type EventSaleRow = {
   id: string;
+  remote?: boolean;
   date: string;
   type: EventSalesType;
   amount: number;
@@ -50,4 +51,35 @@ export function loadLocalEventSales() {
 
 export function saveLocalEventSales(rows: EventSaleRow[]) {
   window.localStorage.setItem(EVENT_SALES_STORAGE_KEY, JSON.stringify(rows));
+}
+
+/** Promote unsynced browser records once, using their stable legacy identity. */
+export async function loadRemoteEventSales() {
+  const { createBrowserSupabaseClient } = await import("@/lib/supabase/browser");
+  const client=createBrowserSupabaseClient();if(!client)throw new Error("Event Sales is not connected. Sign in and try again.");
+  const local=loadLocalEventSales().filter(row=>!row.remote);
+  if(local.length) {
+    const {error}=await client.from('event_sales').upsert(local.map(r=>({legacy_id:r.id,date:r.date,type:r.type,amount:r.amount,customer_source:r.customerSource})),{onConflict:'legacy_id',ignoreDuplicates:true});
+    if(error)throw new Error(`Local Event Sales could not sync: ${error.message}`);
+  }
+  const rows:EventSaleRow[]=[];
+  for(let from=0;;from+=500){
+    const {data,error}=await client.from('event_sales').select('*').order('date',{ascending:false}).order('id').range(from,from+499);
+    if(error)throw new Error(error.message);
+    rows.push(...(data??[]).map(r=>({id:r.id,date:r.date,type:r.type as EventSalesType,amount:Number(r.amount),customerSource:r.customer_source as EventCustomerSource,remote:true})));
+    if(!data||data.length<500)break;
+  }
+  saveLocalEventSales(rows);return rows;
+}
+export async function insertRemoteEventSale(row:EventSaleRow) {
+  const {createBrowserSupabaseClient}=await import('@/lib/supabase/browser');
+  const client=createBrowserSupabaseClient();if(!client)throw new Error('Event Sales is not connected.');
+  const {error}=await client.from('event_sales').insert({legacy_id:row.id,date:row.date,type:row.type,amount:row.amount,customer_source:row.customerSource});
+  if(error)throw new Error(error.message);
+}
+export async function deleteRemoteEventSale(row:EventSaleRow) {
+  const {createBrowserSupabaseClient}=await import('@/lib/supabase/browser');
+  const client=createBrowserSupabaseClient();if(!client)throw new Error('Event Sales is not connected.');
+  const {error}=await client.from('event_sales').delete().eq('id',row.id).select('id').single();
+  if(error)throw new Error(error.message);
 }

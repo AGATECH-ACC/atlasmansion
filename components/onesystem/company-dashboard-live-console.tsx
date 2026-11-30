@@ -398,7 +398,8 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
     customerSegmentResult,
     staffOutletAccessResult,
     approvalResult,
-    companyPnlResult
+    companyPnlResult,
+    financeReviewResult
   ] = await Promise.all([
     supabase.from("feedme_daily_sales").select("total_sales,status"),
     supabase.from("catering_jobs").select("total_amount,deposit_amount,balance_amount,deposit_paid_at,balance_paid_at,status"),
@@ -444,17 +445,20 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
     supabase.from("customer_segments").select("*", { count: "exact", head: true }),
     supabase.from("staff_outlet_access").select("*", { count: "exact", head: true }),
     supabase.from("approvals").select("*", { count: "exact", head: true }),
-    supabase.from("company_pnl_monthly").select("company_key,company_name,month_start,total_revenue,total_expenses,outstanding_ar,net_profit")
+    supabase.from("company_pnl_monthly").select("company_key,company_name,month_start,total_revenue,total_expenses,outstanding_ar,net_profit"),
+    supabase.from("finance_review").select("source_id", { count: "exact", head: true }).not("issue", "is", null)
   ]);
 
   const criticalErrors = [
     feedmeResult.error,
     cateringResult.error,
-    expenseResult.error
+    expenseResult.error,
+    companyPnlResult.error,
+    financeReviewResult.error
   ].map(tableErrorMessage).filter(Boolean);
 
   if (criticalErrors.length) {
-    return localSalesDashboard(`Using local Sales upload data. Live dashboard unavailable: ${criticalErrors[0]}`);
+    return { ...lockedDashboard, syncStatus: `Finance totals unavailable: ${criticalErrors[0]}` };
   }
 
   const feedmeRows = feedmeResult.data ?? [];
@@ -474,8 +478,9 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
   const expenseTotal = sumRows(expenseRows, "amount");
   const supplierBillTotal = sumRows(supplierBillRows, "amount");
   const payoutTotal = sumRows(payoutRows, "amount");
-  const totalRevenue = feedmeRevenue + cateringRevenue;
-  const financeOutflowTotal = expenseTotal + supplierBillTotal + payoutTotal;
+  const combined = rollupCompanyPeriod(companyPnlResult.data ?? [], "combined", "all");
+  const totalRevenue = combined.total_revenue;
+  const financeOutflowTotal = combined.total_expenses;
   const netPosition = totalRevenue - financeOutflowTotal;
   const companyRollups = companyPnlResult.error ? [
     { company_key: "combined" as const, company_name: "Combined", total_revenue: totalRevenue, total_expenses: financeOutflowTotal, outstanding_ar: 0, net_profit: netPosition },
@@ -499,7 +504,7 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
 
   return {
     source: "supabase",
-    syncStatus: companyPnlResult.error ? "Monthly totals unavailable. Showing the all-records fallback." : "Live Supabase dashboard loaded.",
+    syncStatus: companyPnlResult.error ? "Monthly totals unavailable. Showing the all-records fallback." : `Live P&L totals. ${financeReviewResult.count ?? 0} source records need review in Finance.`,
     totalRevenue,
     expenseTotal,
     netPosition,
@@ -669,13 +674,13 @@ export function CompanyDashboardLiveConsole() {
   const hasPeriodRecords = dashboard.monthlyRollups?.some(row => row.company_key === companyFilter && (monthFilter === "all" || row.month_start.startsWith(monthFilter))) ?? true;
   const netTone = selectedRollup.net_profit >= 0 ? "text-emerald-600" : "text-destructive";
   const headlineCards = useMemo(() => [
-    { label: "Total Revenue", value: money(selectedRollup.total_revenue), detail: `${selectedRollup.company_name} FeedMe plus catering`, tone: "text-foreground", icon: RiStore2Line },
+    { label: "Total Revenue", value: money(selectedRollup.total_revenue), detail: `${selectedRollup.company_name} approved and reconciled sales`, tone: "text-foreground", icon: RiStore2Line },
     { label: "Expenses", value: money(selectedRollup.total_expenses), detail: `${selectedRollup.company_name} approved expense allocation`, tone: "text-amber-700", icon: RiBankCardLine },
     { label: "Net Position", value: money(selectedRollup.net_profit), detail: "Revenue less allocated expenses", tone: netTone, icon: RiDashboardLine },
     { label: "Active Jobs", value: String(dashboard.activeJobs), detail: "Currently open · all companies and months", tone: "text-foreground", icon: RiFileList3Line }
   ], [dashboard.activeJobs, netTone, selectedRollup]);
   const operatingChecks = useMemo(() => [
-    { label: "Catering job AR", value: money(selectedRollup.outstanding_ar), detail: "Job balances · customer invoices shown below" },
+    { label: "Included sales AR", value: money(selectedRollup.outstanding_ar), detail: "Current balances for sales in this period" },
     { label: "Enabled modules", value: String(dashboard.enabledModules), detail: "Live work areas" },
     { label: "Data status", value: dashboard.source === "supabase" ? "Live" : dashboard.source === "local" ? "Local" : "Locked", detail: dashboard.syncStatus }
   ], [dashboard.enabledModules, dashboard.source, dashboard.syncStatus, selectedRollup]);
@@ -690,7 +695,8 @@ export function CompanyDashboardLiveConsole() {
               Company Performance
             </div>
             <h2 className="mt-2 text-2xl font-semibold tracking-normal">{selectedRollup.company_name} Snapshot</h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Revenue, expenses, net position and operating checks in one company view.</p>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Approved and reconciled P&L totals. Unresolved records are excluded until reviewed in Finance.</p>
+            <a href="/finance/pnl" className="mt-2 inline-flex min-h-11 items-center text-sm underline">Review P&L and export</a>
             <p className="mt-2 text-sm font-medium" aria-live="polite">Showing {periodLabel}</p>
           </div>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">

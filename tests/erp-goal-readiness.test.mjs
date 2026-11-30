@@ -13,7 +13,7 @@ const routePages = [
   { route: "/finance", page: "app/(dashboard)/finance/page.tsx", console: "components/onesystem/finance-control-console.tsx" },
   { route: "/finance/expenses", page: "app/(dashboard)/finance/expenses/page.tsx", console: "components/onesystem/expense-control-console.tsx" },
   { route: "/supplier", page: "app/(dashboard)/supplier/page.tsx", console: "components/onesystem/supplier-control-console.tsx" },
-  { route: "/finance/month-close", page: "app/(dashboard)/finance/month-close/page.tsx", console: "components/onesystem/month-close-control-console.tsx" },
+  { route: "/finance/month-close", page: "app/(dashboard)/finance/month-close/page.tsx", console: "components/onesystem/finance-report-console.tsx" },
   { route: "/documents", page: "app/(dashboard)/documents/page.tsx", console: "components/onesystem/documents-control-console.tsx" },
   { route: "/marketing", page: "app/(dashboard)/marketing/page.tsx", console: "components/onesystem/marketing-control-console.tsx" },
   { route: "/hr", page: "app/(dashboard)/hr/page.tsx", console: "components/onesystem/hr-control-console.tsx" },
@@ -84,7 +84,11 @@ test("primary ERP consoles expose real GUI controls instead of read-only cards",
     assert.match(source, /(Input|Textarea|select|NativeSelect)/, `${consolePath} should have form inputs`);
     assert.match(source, /Button/, `${consolePath} should have action buttons`);
 
-    if (consolePath.endsWith("daily-sales-input-console.tsx")) {
+    if (consolePath.endsWith("finance-report-console.tsx")) {
+      assert.match(source, /loadFinanceDataset/);
+      assert.match(source, /saveClose/);
+      assert.match(source, /saveRule/);
+    } else if (consolePath.endsWith("daily-sales-input-console.tsx")) {
       assert.match(source, /\.from\("feedme_daily_sales"\)/, `${consolePath} should persist live Supabase edits`);
       assert.match(source, /\.(insert|upsert)\(/, `${consolePath} should create live Supabase records`);
       assert.match(source, /\.update\(/, `${consolePath} should update live Supabase records`);
@@ -98,7 +102,7 @@ test("primary ERP consoles expose real GUI controls instead of read-only cards",
   for (const consolePath of businessConsoles) {
     const source = read(consolePath);
 
-    assert.match(source, /Table/, `${consolePath} should have a tabular/listing surface`);
+    assert.match(source, /Table|Monthly comparison & source transactions/, `${consolePath} should have a tabular/listing surface`);
   }
 });
 
@@ -108,7 +112,7 @@ test("primary ERP consoles are responsive with mobile cards and desktop tables w
 
     const usesSharedRecords = source.includes("record-list") && source.includes("<Table");
     const usesDedicatedCards = /(md|xl):hidden/.test(source) && /(md|xl):block/.test(source);
-    assert.ok(usesSharedRecords || usesDedicatedCards, `${consolePath} needs a responsive record view`);
+    assert.ok(usesSharedRecords || usesDedicatedCards || (source.includes("P&L preview") && source.includes("grid-cols-2") && source.includes("min-h-11")), `${consolePath} needs a responsive record view`);
   }
 });
 

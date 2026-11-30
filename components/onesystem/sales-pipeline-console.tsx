@@ -59,6 +59,9 @@ import {
   eventCustomerSources,
   eventSalesTypes,
   loadLocalEventSales,
+  loadRemoteEventSales,
+  insertRemoteEventSale,
+  deleteRemoteEventSale,
   makeEventSalesId,
   saveLocalEventSales,
   todayIso,
@@ -583,6 +586,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
   const [productSearch, setProductSearch] = useState("");
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [eventSaving, setEventSaving] = useState(false);
   const [eventSalesOpen, setEventSalesOpen] = useState(false);
   const [eventSalesStatus, setEventSalesStatus] = useState("");
   const [syncStatus, setSyncStatus] = useState(hasBrowserSupabaseEnv() ? `Supabase ${moduleLabel} sync ready` : `Local ${moduleLabel} active`);
@@ -604,7 +608,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
     let active = true;
     const localRows = loadLocalSales();
     setRows(localRows);
-    setEventRows(loadLocalEventSales());
+    void loadRemoteEventSales().then(rows => { if (active) setEventRows(rows); }).catch(error => { if (active) setEventSalesStatus(error instanceof Error ? error.message : "Event Sales could not load."); });
     setProductCatalog(loadLocalProductCatalog());
     publishSales(localRows);
 
@@ -721,7 +725,8 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
     setSyncStatus(status);
   }
 
-  function saveEventSale() {
+  async function saveEventSale() {
+    if (eventSaving) return;
     const amount = numberValue(eventDraft.amount);
     const date = eventDraft.date || todayIso();
 
@@ -738,25 +743,27 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
       amount,
       customerSource: eventDraft.customerSource
     };
-    const nextRows = [nextEvent, ...eventRows];
-
-    setEventRows(nextRows);
-    saveLocalEventSales(nextRows);
-    setEventDate(date);
-    setEventDraft((current) => ({ ...current, date, amount: "" }));
-    setSyncStatus("Event Sales saved with Atlas / Atlantis split.");
-    setEventSalesStatus("Event Sales saved with Atlas / Atlantis split.");
+    setEventSaving(true);
+    try {
+      await insertRemoteEventSale(nextEvent);
+      setEventRows(await loadRemoteEventSales());
+      setEventDate(date);
+      setEventDraft(current => ({ ...current, date, amount: "" }));
+      setEventSalesStatus("Event Sales saved to the database and included in P&L.");
+    } catch(error) { setEventSalesStatus(error instanceof Error ? error.message : "Event Sales could not save."); }
+    finally { setEventSaving(false); }
   }
 
   async function deleteEventSale(row: EventSaleRow) {
-    if (!(await confirmDestructiveAction({ itemName: `${row.customerSource} ${row.type} event sale ${money(row.amount)}` }))) return;
-
-    const nextRows = eventRows.filter((eventRow) => eventRow.id !== row.id);
-
-    setEventRows(nextRows);
-    saveLocalEventSales(nextRows);
-    setSyncStatus("Event Sales record deleted.");
-    setEventSalesStatus("Event Sales record deleted.");
+    if (eventSaving || !(await confirmDestructiveAction({ itemName: `${row.customerSource} ${row.type} event sale ${money(row.amount)}` }))) return;
+    setEventSaving(true);
+    try {
+      if (row.remote) await deleteRemoteEventSale(row);
+      else saveLocalEventSales(loadLocalEventSales().filter(r => r.id !== row.id));
+      setEventRows(await loadRemoteEventSales());
+      setEventSalesStatus("Event Sales record deleted from the database.");
+    } catch(error) { setEventSalesStatus(error instanceof Error ? error.message : "Event Sales could not delete."); }
+    finally { setEventSaving(false); }
   }
 
   function updateDraft(field: keyof SalesDraft, value: string | boolean) {
@@ -1386,7 +1393,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
                       ? "Atlas source: 50% Atlas / 50% Atlantis"
                       : "Atlantis source: 100% Atlantis"}
                   </p>
-                  <Button onClick={saveEventSale} type="button">Save event</Button>
+                  <Button disabled={eventSaving} onClick={() => void saveEventSale()} type="button">{eventSaving ? "Saving…" : "Save event"}</Button>
                 </div>
               </div>
 
@@ -1603,7 +1610,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {isCatering ? (
-              <Button className="gap-2" onClick={() => { setEventSalesStatus(""); setEventSalesOpen(true); }} type="button" variant="outline">
+              <Button className="gap-2" onClick={() => { setEventSalesOpen(true); }} type="button" variant="outline">
                 <RiBankCardLine className="size-4" />
                 Event Sales
               </Button>

@@ -5,7 +5,7 @@ import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { Button } from "@/components/ui/button";
 
 /** Render the actual download PDF, including in browsers without a native PDF viewer. */
-export function InvoicePdfPreview({ blob, reference }: { blob: Blob; reference: string }) {
+export function InvoicePdfPreview({ blob, reference, documentLabel = "Invoice" }: { blob: Blob; reference: string; documentLabel?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -60,7 +60,7 @@ export function InvoicePdfPreview({ blob, reference }: { blob: Blob; reference: 
     {error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Preview could not be displayed: {error} You can still download the PDF.</p> : null}
     {rendering ? <p role="status" className="text-center text-sm text-muted-foreground">Rendering PDF...</p> : null}
     <div className="max-h-[65vh] overflow-auto rounded-xl border bg-muted/50 p-3 sm:p-5">
-      <canvas ref={canvasRef} role="img" aria-label={`Invoice ${reference}, PDF page ${pageNumber}`} className={`mx-auto h-auto w-full max-w-[794px] bg-white shadow-sm ${rendering || error ? "hidden" : "block"}`} />
+      <canvas ref={canvasRef} role="img" aria-label={`${documentLabel} ${reference}, PDF page ${pageNumber}`} className={`mx-auto h-auto w-full max-w-[794px] bg-white shadow-sm ${rendering || error ? "hidden" : "block"}`} />
     </div>
   </div>;
 }
