@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { RiArrowRightSLine, RiBankCardLine, RiDashboardLine, RiGridLine, RiStore2Line } from "@remixicon/react";
+import { RiArrowRightSLine, RiBankCardLine, RiBookOpenLine, RiDashboardLine, RiFileList3Line, RiGridLine, RiGroupLine, RiMegaphoneLine, RiSettings3Line, RiShoppingBasket2Line, RiStore2Line } from "@remixicon/react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,15 @@ type NavigationModule = {
   label: string;
   active: boolean;
   children: Array<{ href: string; label: string; active: boolean }>;
+};
+
+const moreIcons = {
+  "/operations": RiShoppingBasket2Line,
+  "/marketing": RiMegaphoneLine,
+  "/hr": RiGroupLine,
+  "/documents": RiFileList3Line,
+  "/wiki": RiBookOpenLine,
+  "/settings": RiSettings3Line
 };
 
 export function MobileNavigation({ modules }: { modules: NavigationModule[] }) {
@@ -57,9 +66,25 @@ export function MobileNavigation({ modules }: { modules: NavigationModule[] }) {
                 <SheetDescription>Choose a workspace to continue.</SheetDescription>
               </SheetHeader>
               <div className="min-h-0 overflow-y-auto overscroll-contain px-3">
-                {menu.modules.map((module) => (
+                {menu.key === "more" ? (
+                  <div className="grid grid-cols-2 gap-2 px-1 pt-1 pb-2 min-[360px]:grid-cols-3">
+                    {menu.modules.flatMap((module) => {
+                      const ModuleIcon = moreIcons[module.href as keyof typeof moreIcons] ?? RiGridLine;
+                      return module.children.map((child) => (
+                        <Link key={child.href} href={child.href} aria-current={child.active ? "page" : undefined}
+                          onClick={() => setOpenMenu(null)}
+                          className={cn("flex min-h-32 min-w-0 flex-col items-center gap-2 rounded-2xl border border-border/60 bg-muted/30 px-2 py-4 text-center transition-colors hover:border-primary/30 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", child.active && "border-primary/40 bg-primary/10 text-primary")}>
+                          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                            <ModuleIcon aria-hidden="true" className="size-6" />
+                          </span>
+                          <span className="text-sm font-semibold">{module.label}</span>
+                          <span className="text-xs leading-4 text-muted-foreground">{child.label}</span>
+                        </Link>
+                      ));
+                    })}
+                  </div>
+                ) : menu.modules.map((module) => (
                   <section key={module.href} aria-label={module.label} className="mb-2">
-                    {menu.key === "more" ? <h3 className="px-3 pt-3 pb-1 text-xs font-semibold text-muted-foreground">{module.label}</h3> : null}
                     {module.children.map((child) => (
                       <Link key={child.href} href={child.href} aria-current={child.active ? "page" : undefined}
                         onClick={() => setOpenMenu(null)}
