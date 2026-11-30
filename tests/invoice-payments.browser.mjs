@@ -12,7 +12,7 @@ let invoice={id:'00112233-4455-4677-8899-aabbccddeeff',invoice_ref:'QA-PAYMENT-P
 let payments=[],rpcCount=0,uploadCount=0,firstReceiptId;
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nZ0AAAAASUVORK5CYII=','base64');
 // Intercept ALL mutations for these endpoints. No invoice, payment or file is written to production.
-await page.route('**/rest/v1/invoices*',async r=>{assert.equal(r.request().method(),'GET');await r.fulfill({json:r.request().url().includes('id=eq.')?invoice:[invoice]});});
+await page.route('**/rest/v1/invoices*',async r=>{if(r.request().method()==='HEAD')return r.fulfill({status:200,headers:{'content-range':'0-0/1'},body:''});assert.equal(r.request().method(),'GET');await r.fulfill({json:r.request().url().includes('id=eq.')?invoice:[invoice]});});
 await page.route('**/rest/v1/invoice_payments*',async r=>{
  const url=new URL(r.request().url());const id=url.searchParams.get('id')?.replace('eq.','');
  if(r.request().method()==='PATCH'){
