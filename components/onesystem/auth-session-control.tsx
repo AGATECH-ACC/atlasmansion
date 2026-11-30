@@ -9,6 +9,7 @@ import type { Profile } from "@/lib/db/types";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { FormDialog } from "@/components/onesystem/form-dialog";
+import { ChangePasswordForm } from "@/components/onesystem/change-password-form";
 import { createBrowserSupabaseClient, hasBrowserSupabaseEnv } from "@/lib/supabase/browser";
 
 export function AuthSessionControl() {
@@ -20,6 +21,7 @@ export function AuthSessionControl() {
   const [profileError, setProfileError] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [retry, setRetry] = useState(0);
 
@@ -87,15 +89,16 @@ export function AuthSessionControl() {
         <DropdownMenuItem disabled={busy} onSelect={() => void signOut()}><RiLogoutCircleLine />{busy ? "Signing out..." : "Sign out"}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    <FormDialog open={profileOpen} onClose={() => setProfileOpen(false)} closeLabel="Close profile" title="Your profile" description="Your signed-in workspace account and access details." widthClassName="max-w-lg">
+    <FormDialog open={profileOpen} onClose={() => { if (!passwordBusy) setProfileOpen(false); }} closeLabel="Close profile" title="Your profile" description="Your signed-in workspace account and access details." widthClassName="max-w-lg">
       <div className="flex items-center gap-3"><span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary" aria-hidden="true">{initials}</span><div className="min-w-0"><p className="break-words text-lg font-semibold">{name}</p><p className="break-all text-sm text-muted-foreground">{session.user.email}</p></div></div>
       {profileLoading ? <p role="status" className="mt-5 text-sm">Loading your profile...</p> : null}
       {profileError ? <div className="mt-5 grid gap-3"><p role="alert" className="text-sm text-destructive">{profileError}</p><Button variant="outline" onClick={() => setRetry(n => n + 1)}>Retry profile</Button></div> : null}
       {profile ? <dl className="mt-5 grid grid-cols-2 gap-4 rounded-2xl border bg-card p-4 text-sm">
         {[['Access level', role], ['Account status', profile.active ? 'Active' : 'Inactive'], ['Phone', profile.phone || 'Not provided'], ['Member since', dateLabel(profile.created_at)], ['Last sign-in', dateLabel(session.user.last_sign_in_at)]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}
       </dl> : null}
+      {profileOpen ? <ChangePasswordForm onBusyChange={setPasswordBusy} /> : null}
       {actionError ? <p role="alert" className="mt-4 text-sm text-destructive">{actionError}</p> : null}
-      <div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={() => setProfileOpen(false)}>Close</Button><Button variant="outline" disabled={busy} onClick={() => void signOut()}><RiLogoutCircleLine />{busy ? "Signing out..." : "Sign out"}</Button></div>
+      <div className="mt-5 flex flex-wrap justify-end gap-2"><Button variant="outline" disabled={passwordBusy} onClick={() => setProfileOpen(false)}>Close</Button><Button variant="outline" disabled={busy || passwordBusy} onClick={() => void signOut()}><RiLogoutCircleLine />{busy ? "Signing out..." : "Sign out"}</Button></div>
     </FormDialog>
   </>;
 }
