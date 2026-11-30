@@ -2,6 +2,7 @@
 
 import { RecordActions, RecordDetails } from "@/components/ui/record-actions";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { buildSalesTrend, type SalesTrendInterval } from "@/lib/onesystem/sales-trend";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -544,6 +545,7 @@ export function DailySalesInputConsole() {
   const [query, setQuery] = useState("");
   const [outletFilter, setOutletFilter] = useState("All");
   const [periodFilter, setPeriodFilter] = useState("All");
+  const [trendInterval, setTrendInterval] = useState<SalesTrendInterval>("day");
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [uploadComplete, setUploadComplete] = useState<SimpleImportBatch | null>(null);
   const [csvText, setCsvText] = useState("");
@@ -1067,19 +1069,8 @@ export function DailySalesInputConsole() {
   const periodVarianceRows = periodRows.filter((row) => Math.abs(paymentTotal(row) - row.totalSales) > 0.01).length;
   const periodLabel = periodFilter === "All" ? "All records" : monthLabel(periodFilter);
   const chartMonth = periodFilter === "All" ? monthOptions[0] ?? "" : periodFilter;
-  const monthlySalesTrend = useMemo(() => {
-    const totalsByDate = new Map<string, number>();
-
-    rows
-      .filter((row) => chartMonth && row.date.startsWith(chartMonth))
-      .forEach((row) => totalsByDate.set(row.date, (totalsByDate.get(row.date) ?? 0) + row.totalSales));
-
-    return Array.from(totalsByDate, ([date, sales]) => ({
-      date,
-      day: Number(date.slice(-2)),
-      sales
-    })).sort((a, b) => a.date.localeCompare(b.date));
-  }, [chartMonth, rows]);
+  const monthlySalesTrend = useMemo(() => buildSalesTrend(rows, chartMonth), [chartMonth, rows]);
+  const chartTrend = useMemo(() => trendInterval === "week" ? buildSalesTrend(rows, chartMonth, "week") : monthlySalesTrend, [chartMonth, rows, trendInterval, monthlySalesTrend]);
   const selectedProductLineTotal = selectedProductLines.reduce((sum, line) => sum + line.nett, 0);
 
   return (
@@ -1474,17 +1465,27 @@ export function DailySalesInputConsole() {
                 <CardHeader className="gap-1 pb-0">
                   <CardDescription>Monthly sales trend</CardDescription>
                   <CardTitle className="text-lg font-semibold">{chartMonth ? monthLabel(chartMonth) : "No month selected"}</CardTitle>
+                  <div aria-label="Sales chart view" className="mt-2 grid grid-cols-2 gap-1 rounded-full border bg-muted/30 p-1" role="group">
+                    {(["day", "week"] as const).map(interval => <Button
+                      aria-pressed={trendInterval === interval}
+                      className="min-h-11 rounded-full"
+                      key={interval}
+                      onClick={() => setTrendInterval(interval)}
+                      size="sm"
+                      type="button"
+                      variant={trendInterval === interval ? "default" : "ghost"}
+                    >{interval === "day" ? "By day" : "By week"}</Button>)}
+                  </div>
                 </CardHeader>
                 <CardContent className="grid gap-2 px-4 pb-4">
                   {monthlySalesTrend.length ? (
-                    <ChartContainer aria-label="Daily sales in Malaysian ringgit by day" className="h-[184px] w-full aspect-auto" config={monthlySalesChartConfig} initialDimension={{ width: 320, height: 184 }}>
-                      <LineChart accessibilityLayer data={monthlySalesTrend} margin={{ left: 0, right: 10, top: 12, bottom: 0 }}>
+                    <ChartContainer aria-label={`Sales in Malaysian ringgit by ${trendInterval}`} className="h-[184px] w-full aspect-auto" config={monthlySalesChartConfig} initialDimension={{ width: 320, height: 184 }}>
+                      <LineChart key={`${chartMonth}-${trendInterval}`} accessibilityLayer data={chartTrend} margin={{ left: 0, right: 10, top: 12, bottom: 0 }}>
                         <CartesianGrid vertical={false} />
                         <XAxis
                           axisLine={false}
-                          dataKey="day"
-                          minTickGap={18}
-                          tickFormatter={(value) => String(value).padStart(2, "0")}
+                          dataKey="label"
+                          minTickGap={trendInterval === "week" ? 8 : 18}
                           tickLine={false}
                           tickMargin={8}
                         />
@@ -1504,11 +1505,11 @@ export function DailySalesInputConsole() {
                             <ChartTooltipContent
                               formatter={(value) => (
                                 <div className="flex min-w-36 items-center justify-between gap-4">
-                                  <span className="text-muted-foreground">Daily sales</span>
+                                  <span className="text-muted-foreground">{trendInterval === "week" ? "Weekly sales" : "Daily sales"}</span>
                                   <span className="font-mono font-medium text-foreground">{new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(Number(value))}</span>
                                 </div>
                               )}
-                              labelFormatter={(_, payload) => payload[0]?.payload?.date ?? ""}
+                              labelFormatter={(_, payload) => payload[0]?.payload?.dateLabel ?? ""}
                             />
                           )}
                         />
@@ -1526,6 +1527,7 @@ export function DailySalesInputConsole() {
                     <div className="grid h-[184px] place-items-center text-sm text-muted-foreground">No daily sales for this month.</div>
                   )}
                   <p className="text-xs text-muted-foreground">{monthlySalesTrend.length} reporting day{monthlySalesTrend.length === 1 ? "" : "s"}</p>
+                  {trendInterval === "week" ? <p className="text-xs text-muted-foreground">Monday–Sunday totals. Only dates in this month are included.</p> : null}
                   {monthlySalesTrend.length ? <p className="text-xs text-muted-foreground">{isMobile ? "Tap" : "Hover over"} a point to see its sales amount.</p> : null}
                 </CardContent>
               </Card>
