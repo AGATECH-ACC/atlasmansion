@@ -3,6 +3,8 @@ import fs from "node:fs";
 import test from "node:test";
 
 const consoleSource = () => fs.readFileSync("components/onesystem/daily-sales-input-console.tsx", "utf8");
+const parserSource = () => fs.readFileSync("lib/onesystem/feedme-product-report.ts", "utf8");
+const migrationSource = () => fs.readFileSync(fs.readdirSync("supabase/migrations").filter(name => name.endsWith("_feedme_daily_reports.sql")).map(name => `supabase/migrations/${name}`)[0], "utf8");
 const pageSource = () => fs.readFileSync("app/(dashboard)/sales/page.tsx", "utf8");
 const dbTypesSource = () => fs.readFileSync("lib/db/types.ts", "utf8");
 const schemaSource = () => fs.readFileSync("supabase/schema.sql", "utf8");
@@ -42,8 +44,9 @@ test("Daily sales input console focuses phase one on FeedMe daily sales only", (
 	  "feedme-import-dialog",
 	  "openImportDialog",
 	  "resetImportDialogState",
-	  "Upload FeedMe Report",
-	  "Stage batch",
+	  "Upload Product Sales",
+    "Upload Daily Sales",
+	  "Save report",
 	  "Batch / Action",
 	  "RiEyeLine",
 	  "View daily sales details",
@@ -65,10 +68,10 @@ test("Daily sales input console focuses phase one on FeedMe daily sales only", (
 	  "upsertSupabaseErpRecord",
 	  "logSupabaseErpRecordAction",
     "Upload complete",
-    "This report date already exists",
-    "Delete the old sales record",
-    "duplicateReport",
     "No daily sales records yet.",
+    "import_feedme_report",
+    "Awaiting Daily Sales report",
+    "paymentVerified",
     'mobileBreakpoint="xl"',
     "record-list",
     "min-w-[1120px]",
@@ -120,7 +123,6 @@ test("Daily sales input console loads FeedMe rows from Supabase and import stagi
 	for (const token of [
 	  ".from(\"feedme_daily_sales\")",
 	  ".from(\"feedme_daily_sales\").delete().eq(\"id\", row.remoteId)",
-	  ".from(\"outlets\")",
 	  ".order(\"date\"",
 	  "rowFromRemoteSale",
 	  "ATLANTIS_OUTLET_NAME",
@@ -129,7 +131,7 @@ test("Daily sales input console loads FeedMe rows from Supabase and import stagi
 	  "salesSummaryRecord",
 	  "FEEDME-DAILY-SALES",
 	  "paymentTotal",
-	  "varianceRows",
+	  "periodVarianceRows",
 	  "SALES_SOURCE_TABLES",
 	  "Live data:",
 	  "No local sales fallback is enabled.",
@@ -147,7 +149,7 @@ test("Daily sales input console loads FeedMe rows from Supabase and import stagi
 });
 
 test("Daily sales input console accepts FeedMe product sales XLSX and reconciles product catalog", () => {
-  const source = consoleSource();
+  const source = consoleSource() + parserSource() + migrationSource();
 
   for (const token of [
     "parseFeedMeProductSalesWorkbook",
@@ -174,8 +176,8 @@ test("Daily sales input console accepts FeedMe product sales XLSX and reconciles
     "feedme_product_sales_lines",
     ".from(\"imported_files\")",
     ".from(\"import_batches\")",
-    ".from(\"import_rows\")",
-    "Saving FeedMe file, batch, product rows and daily total"
+    "atlas.import_rows",
+    "Saving and linking source reports to daily records"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

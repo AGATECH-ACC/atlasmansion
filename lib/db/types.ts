@@ -196,6 +196,21 @@ export type FeedMeDailySale = {
   notes: string | null;
 };
 
+export type FeedMeSalesReport = {
+  id: string;
+  feedme_daily_sale_id: string;
+  report_kind: "daily" | "product";
+  import_batch_id: string;
+  file_name: string;
+  file_sha256: string | null;
+  merchant: string;
+  business_date: string;
+  total_sales: number;
+  report_data: Json;
+  uploaded_by: string | null;
+  created_at: string;
+};
+
 export type FeedMeProductSalesLine = {
   id: string;
   import_batch_id: string | null;
@@ -679,6 +694,7 @@ type AtlasSchema = {
     attachments: Table<Attachment>;
     erp_route_records: Table<ErpRouteRecordRow>;
     feedme_daily_sales: Table<FeedMeDailySale>;
+    feedme_sales_reports: Table<FeedMeSalesReport>;
     feedme_product_sales_lines: Table<FeedMeProductSalesLine>;
     payment_breakdowns: AnyTable;
     expenses: Table<Expense>;
@@ -723,7 +739,7 @@ type AtlasSchema = {
     company_finance_lines: View<CompanyFinanceLine>;
     company_pnl_monthly: View<CompanyPnlMonthly>;
   };
-  Functions: { finance_report: { Args: { p_start: string; p_end: string }; Returns: Json } };
+  Functions: { import_feedme_report: { Args: { p_kind: string; p_file_name: string; p_file_sha256: string; p_merchant: string; p_rows: Json }; Returns: Json }; finance_report: { Args: { p_start: string; p_end: string }; Returns: Json } };
   Enums: {
     app_role: AppRole;
     approval_status: ApprovalStatus;
