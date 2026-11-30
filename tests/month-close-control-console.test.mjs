@@ -36,8 +36,8 @@ test("Month close control supports snapshot editing, approval and corrections", 
     "Delete close",
     "Close snapshots",
     "Close exceptions",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

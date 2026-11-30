@@ -330,7 +330,7 @@ export function CateringJobDetailConsole({ jobRef }: CateringJobDetailConsolePro
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm text-muted-foreground">Total</p>
             <p className="text-3xl font-semibold">{money(job.totalAmount)}</p>
@@ -445,19 +445,8 @@ export function CateringJobDetailConsole({ jobRef }: CateringJobDetailConsolePro
               <h3 className="font-semibold">Payment milestones</h3>
               <p className="text-sm text-muted-foreground">Deposit and balance stay separate so AR remains visible.</p>
             </div>
-            <div className="grid gap-3 md:hidden">
-              {paymentRows.map((row) => (
-                <div className="rounded-2xl border bg-background p-4" key={row.milestone}>
-                  <div className="flex items-center justify-between">
-                    <strong>{row.milestone}</strong>
-                    <Badge variant="secondary">{row.status}</Badge>
-                  </div>
-                  <div className="mt-3 flex justify-between text-sm"><span className="text-muted-foreground">Amount</span><span>{money(row.amount)}</span></div>
-                  <p className="mt-2 text-sm text-muted-foreground">{row.action}</p>
-                </div>
-              ))}
-            </div>
-            <div className="hidden rounded-2xl border bg-background md:block">
+
+            <div className="record-list rounded-2xl border bg-background">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -486,15 +475,8 @@ export function CateringJobDetailConsole({ jobRef }: CateringJobDetailConsolePro
               <h3 className="font-semibold">Execution checklist</h3>
               <p className="text-sm text-muted-foreground">Commercial, production, delivery and invoice state in one place.</p>
             </div>
-            <div className="grid gap-3 md:hidden">
-              {checklist.map((row) => (
-                <div className="flex items-center justify-between rounded-2xl border bg-background p-4" key={row.step}>
-                  <span>{row.step}</span>
-                  <Badge variant="secondary">{row.status}</Badge>
-                </div>
-              ))}
-            </div>
-            <div className="hidden rounded-2xl border bg-background md:block">
+
+            <div className="record-list rounded-2xl border bg-background">
               <Table>
                 <TableHeader>
                   <TableRow>

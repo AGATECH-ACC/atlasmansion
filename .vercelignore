@@ -1,0 +1,8 @@
+/tmp/
+/output/
+/tests/
+/scripts/
+/supabase/
+.env*
+.git/
+*.tsbuildinfo

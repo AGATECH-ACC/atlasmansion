@@ -26,8 +26,8 @@ test("Document control console supports real file entry and responsive register 
     "Document Register",
     "Search documents",
     "Delete",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

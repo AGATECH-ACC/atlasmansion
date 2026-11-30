@@ -472,7 +472,7 @@ export function DocumentsControlConsole() {
           </section>
         </FormDialog>
 
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm text-muted-foreground">Files</p>
             <p className="text-2xl font-semibold">{rows.length}</p>
@@ -511,35 +511,9 @@ export function DocumentsControlConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((row) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${row.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-medium">{row.fileName}</div>
-                  <p className="mt-1 text-xs text-muted-foreground">{row.storagePath}</p>
-                </div>
-                <Badge>{row.status}</Badge>
-              </div>
-              <div className="mt-3 grid gap-2 text-sm">
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">Type</span>
-                  <span className="font-medium">{row.fileType}</span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">Owner</span>
-                  <span className="text-right font-medium">{row.ownerTable}:{row.ownerRecordKey || "missing"}</span>
-                </div>
-              </div>
-              <Button className="mt-4 gap-2 text-destructive" onClick={() => void deleteDocument(row)} size="sm" type="button" variant="outline">
-                <RiDeleteBinLine className="size-4" />
-                Delete
-              </Button>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

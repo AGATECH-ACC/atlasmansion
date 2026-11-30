@@ -1048,7 +1048,7 @@ export function ImportCleanupConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <MetricCard detail="Active staged import" label="Rows Uploaded" value={`${selectedBatch?.totalRows ?? 0}`} />
           <MetricCard detail="Ready for approval" label="Accepted Rows" tone="good" value={`${selectedBatch?.acceptedRows ?? 0}`} />
           <MetricCard detail="Needs user review" label="Rejected Rows" tone="warn" value={`${selectedBatch?.rejectedRows ?? 0}`} />
@@ -1219,36 +1219,8 @@ export function ImportCleanupConsole() {
               <h3 className="font-semibold">Row Review</h3>
               <p className="text-sm text-muted-foreground">Rejected rows stay out of final finance reports until fixed.</p>
             </div>
-            <div className="grid gap-3 md:hidden">
-              {visibleRows.map((row) => {
-                const data = row.normalizedData ?? row.rawData;
-                return (
-                  <div className="rounded-2xl border bg-background p-4" key={`mobile-${row.id}`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="font-medium">Row {row.rowNumber}</div>
-                        <p className="text-xs text-muted-foreground">{String(data.outlet ?? "Unknown outlet")} - {String(data.date ?? "No date")}</p>
-                      </div>
-                      <Badge>{row.status}</Badge>
-                    </div>
-                    <div className="mt-3 grid gap-2 text-sm">
-                      <div className="flex justify-between gap-3">
-                        <span className="text-muted-foreground">Total</span>
-                        <span className="font-medium">RM {Number(data.totalSales ?? 0).toLocaleString("en-MY")}</span>
-                      </div>
-                      {row.errors.map((error) => (
-                        <p className="text-xs text-amber-700" key={error}>{error}</p>
-                      ))}
-                    </div>
-                    <Button className="mt-4 gap-2" onClick={() => startFix(row)} size="sm" type="button" variant="outline">
-                      <RiEditLine className="size-4" />
-                      Fix row
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="hidden rounded-2xl border bg-background md:block">
+
+            <div className="record-list rounded-2xl border bg-background">
               <Table>
                 <TableHeader>
                   <TableRow>

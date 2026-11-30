@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { Textarea } from "@/components/ui/textarea";
+import { invoiceMoney, loadInvoiceSummaries, summarizeInvoices, type InvoiceSummaryRow } from "@/lib/onesystem/invoices";
 import { useEffect, useMemo, useState } from "react";
 import { RiAddLine, RiDeleteBinLine, RiEditLine, RiSave3Line } from "@remixicon/react";
 
@@ -44,6 +47,7 @@ type PeopleDraft = {
   email: string;
   company: string;
   source: string;
+  billingAddress: string;
 };
 
 const CRM_ROUTE = "/crm";
@@ -53,6 +57,7 @@ const phoneCountryCodes = [
   { value: "+65", label: "Singapore +65" }
 ];
 const leadSourceOptions = [
+  { value: "csv_import", label: "CSV import" },
   { value: "walk_in", label: "Walk-in" },
   { value: "whatsapp", label: "WhatsApp" },
   { value: "instagram", label: "Instagram" },
@@ -68,7 +73,8 @@ const emptyDraft: PeopleDraft = {
   phone: "",
   email: "",
   company: "",
-  source: "whatsapp"
+  source: "whatsapp",
+  billingAddress: ""
 };
 
 function NativeSelect({
@@ -141,6 +147,7 @@ function personToDraft(person: PeopleCrmPerson): PeopleDraft {
     phone: phone.phone,
     email: person.email ?? "",
     company: person.company ?? "",
+    billingAddress: person.billing_address ?? "",
     source: person.source ?? "whatsapp"
   };
 }
@@ -154,6 +161,7 @@ function draftToLocalPerson(draft: PeopleDraft): PeopleCrmPerson {
     email: draft.email.trim() || null,
     company: draft.company.trim() || null,
     source: draft.source.trim() || "whatsapp",
+    billing_address: draft.billingAddress.trim() || null,
     created_at: new Date().toISOString()
   };
 }
@@ -190,6 +198,8 @@ async function syncCrmSummary(rows: PeopleCrmPerson[], action: string) {
 }
 
 export function PeopleCrmConsole() {
+  const [invoiceRows, setInvoiceRows] = useState<InvoiceSummaryRow[]>([]);
+  const [invoiceError, setInvoiceError] = useState("");
   const [people, setPeople] = useState<PeopleCrmPerson[]>(() => loadLocalPeopleCrm());
   const [draft, setDraft] = useState<PeopleDraft>(emptyDraft);
   const [query, setQuery] = useState("");
@@ -222,6 +232,10 @@ export function PeopleCrmConsole() {
       saveLocalPeopleCrm(remoteRows);
       saveLocalErpRecords(CRM_ROUTE, [crmSummaryRecord(remoteRows)]);
       setSyncStatus("People CRM loaded from client records");
+      try {
+        const invoices = await loadInvoiceSummaries(supabase);
+        if (active) setInvoiceRows(invoices);
+      } catch (failure) { if (active) setInvoiceError(failure instanceof Error ? failure.message : "Invoice totals could not be loaded."); }
     }
 
     void loadRemotePeople();
@@ -242,6 +256,8 @@ export function PeopleCrmConsole() {
         .includes(needle)
     );
   }, [people, query]);
+
+  const invoiceTotalsByCustomer = useMemo(() => new Map(people.map(person => [person.remoteId ?? person.id, summarizeInvoices(invoiceRows.filter(row => row.client_id === (person.remoteId ?? person.id)))])), [people, invoiceRows]);
 
   function persist(nextRows: PeopleCrmPerson[], status: string) {
     setPeople(nextRows);
@@ -294,7 +310,8 @@ export function PeopleCrmConsole() {
       phone: localPerson.phone,
       email: localPerson.email,
       company: localPerson.company,
-      source: localPerson.source
+      source: localPerson.source,
+      billing_address: localPerson.billing_address
     };
 
     const result = draft.remoteId
@@ -346,13 +363,14 @@ export function PeopleCrmConsole() {
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <CardTitle>People CRM</CardTitle>
-            <CardDescription>Maintain the people and companies that catering jobs must be created from.</CardDescription>
+            <CardDescription>Manage customer details, billing addresses and linked invoices.</CardDescription>
           </div>
           <Badge className="w-fit" variant="secondary">{syncStatus}</Badge>
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-3">
+        {invoiceError ? <p role="alert" className="text-sm text-red-700">Invoice totals unavailable: {invoiceError}</p> : null}
+        <section className="mobile-metrics grid gap-4 md:grid-cols-3">
           <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm text-muted-foreground">People</p>
             <p className="text-3xl font-semibold">{people.length}</p>
@@ -392,6 +410,7 @@ export function PeopleCrmConsole() {
                 <option key={source.value} value={source.value}>{source.label}</option>
               ))}
             </NativeSelect>
+            <Textarea aria-label="CRM billing address" placeholder="Billing address" value={draft.billingAddress} onChange={event => updateDraft("billingAddress", event.target.value)} />
             <div className="flex gap-2">
               <Button className="gap-2" onClick={() => void savePerson()} type="button">
                 {draft.id ? <RiSave3Line className="size-4" /> : <RiAddLine className="size-4" />}
@@ -422,31 +441,17 @@ export function PeopleCrmConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredPeople.map((person) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${person.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{personDisplayName(person)}</div>
-                  <p className="text-xs text-muted-foreground">{person.phone || "No phone"} - {person.email || "No email"}</p>
-                </div>
-                <Badge variant="secondary">{sourceLabel(person.source)}</Badge>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editPerson(person)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button className="text-destructive" onClick={() => void deletePerson(person)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Person</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Source</TableHead>
+                <TableHead>Invoices</TableHead>
+                <TableHead>Outstanding</TableHead>
                 <TableHead>Record</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -457,16 +462,20 @@ export function PeopleCrmConsole() {
                   <TableCell>
                     <span className="font-medium">{person.name}</span>
                     <p className="text-xs text-muted-foreground">{person.company || "No company"}</p>
+                    {person.billing_address ? <p className="mt-1 max-w-xs whitespace-pre-line text-xs text-muted-foreground">{person.billing_address}</p> : null}
                   </TableCell>
                   <TableCell>
                     <span>{person.phone || "No phone"}</span>
                     <p className="text-xs text-muted-foreground">{person.email || "No email"}</p>
                   </TableCell>
                   <TableCell>{sourceLabel(person.source)}</TableCell>
+                  <TableCell>{invoiceError ? "Unavailable" : invoiceTotalsByCustomer.get(person.remoteId ?? person.id)?.count ?? 0}</TableCell>
+                  <TableCell>{invoiceError ? "Unavailable" : invoiceMoney(invoiceTotalsByCustomer.get(person.remoteId ?? person.id)?.outstanding ?? 0)}</TableCell>
                   <TableCell>{recordStatusLabel(person)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
-                      <Button onClick={() => editPerson(person)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
+                      {person.remoteId ? <Button asChild size="sm" variant="outline"><Link href={`/finance/invoices?customer=${person.remoteId}`}>Invoices</Link></Button> : null}
+                <Button onClick={() => editPerson(person)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button className="text-destructive" onClick={() => void deletePerson(person)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
                     </div>
                   </TableCell>

@@ -516,7 +516,7 @@ export function MonthCloseControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <MetricCard detail="Atlas + Atlantis company revenue" label="Revenue" value={money(totals.revenue)} />
           <MetricCard detail="Approved expenses + wastage" label="Costs" tone="warn" value={money(draft.totalExpenses)} />
           <MetricCard detail="Unpaid catering milestones" label="AR Carry Forward" tone="warn" value={money(draft.outstandingAR)} />
@@ -602,29 +602,8 @@ export function MonthCloseControlConsole() {
                 Prepare close
               </Button>
             </div>
-            <div className="grid gap-3 md:hidden">
-              {snapshots.map((snapshot) => (
-                <div className="rounded-2xl border bg-background p-4" key={`mobile-${snapshot.id}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="font-medium">{snapshot.monthStart.slice(0, 7)} close</div>
-                      <p className="text-xs text-muted-foreground">{money(snapshot.netProfit)} net profit</p>
-                    </div>
-                    <Badge className={statusClass(snapshot.status)} variant="secondary">{snapshot.status}</Badge>
-                  </div>
-                  <div className="mt-3 grid gap-2 text-sm">
-                    <div className="flex justify-between"><span className="text-muted-foreground">Revenue</span><span>{money(snapshot.feedmeMain + snapshot.feedmeKiosk + snapshot.cateringCollected)}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">Costs</span><span>{money(snapshot.totalExpenses)}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">AR</span><span>{money(snapshot.outstandingAR)}</span></div>
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Button className="gap-2" onClick={() => editSnapshot(snapshot)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                    <Button className="gap-2" onClick={() => void deleteSnapshot(snapshot)} size="sm" type="button" variant="destructive"><RiDeleteBinLine className="size-4" /> Delete close</Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="hidden rounded-2xl border bg-background md:block">
+
+            <div className="record-list rounded-2xl border bg-background">
               <Table>
                 <TableHeader>
                   <TableRow>

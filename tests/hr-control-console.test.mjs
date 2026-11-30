@@ -32,8 +32,8 @@ test("HR control console supports staff, role, outlet and shift editing", () => 
     "Staff access list",
     "Active",
     "Disable",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

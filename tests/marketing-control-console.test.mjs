@@ -34,8 +34,8 @@ test("Marketing control console supports campaign, segment, promotion and activi
     "Approve",
     "Pause",
     "Complete",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

@@ -30,8 +30,8 @@ test("Operations control console supports production, transfer, review and respo
     "Save production",
     "Review day",
     "Daily production board",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

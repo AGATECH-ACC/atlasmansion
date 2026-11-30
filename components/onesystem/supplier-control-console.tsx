@@ -526,7 +526,7 @@ export function SupplierControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-3">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-3">
           <MetricCard detail="Supplier master records" label="Suppliers" value={`${rows.length}`} />
           <MetricCard detail="Available for expense entry" label="Active" value={`${rows.filter((row) => row.active).length}`} />
           <MetricCard detail="Supplier categories" label="Categories" value={`${categories.length}`} />
@@ -663,25 +663,9 @@ export function SupplierControlConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((row) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${row.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{row.name}</div>
-                  <p className="text-xs text-muted-foreground">{row.category || "No category"} - {row.phone || row.email || "No contact"}</p>
-                </div>
-                <Badge variant="secondary">{row.active ? "Active" : "Inactive"}</Badge>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => openEditSupplier(row)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button className="text-destructive" onClick={() => void deleteSupplier(row)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /> Delete</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

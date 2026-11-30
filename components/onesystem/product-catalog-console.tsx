@@ -455,7 +455,7 @@ export function ProductCatalogConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm text-muted-foreground">Products</p>
             <p className="text-3xl font-semibold">{rows.length}</p>
@@ -608,32 +608,9 @@ export function ProductCatalogConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((product) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${productCatalogKey(product)}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  {product.imageUrl ? (
-                    <img alt="" className="size-14 rounded-xl border object-cover" src={product.imageUrl} />
-                  ) : (
-                    <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border bg-muted/50 text-xs text-muted-foreground">No image</div>
-                  )}
-                  <div className="min-w-0">
-                    <div className="font-medium">{productDisplayName(product)}</div>
-                    <p className="text-xs text-muted-foreground">{product.category} - RM {product.price}</p>
-                  </div>
-                </div>
-                <Badge variant="secondary">{product.active ? "Active" : "Inactive"}</Badge>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editProduct(product)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button className="text-destructive" onClick={() => void deleteProduct(product)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

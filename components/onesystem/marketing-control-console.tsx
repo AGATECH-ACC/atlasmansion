@@ -624,7 +624,7 @@ export function MarketingControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <MetricCard detail="Campaign records" label="Campaigns" value={`${totals.campaigns}`} />
           <MetricCard detail="Currently active channels" label="Active" tone="good" value={`${totals.active}`} />
           <MetricCard detail="Draft or approval queue" label="Needs Approval" tone="warn" value={`${totals.pending}`} />
@@ -715,34 +715,9 @@ export function MarketingControlConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((record) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${record.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{record.name}</div>
-                  <p className="text-xs text-muted-foreground">{record.campaignRef} - {record.segment}</p>
-                </div>
-                <Badge className={statusClass(record.approvalStatus, record.channelStatus)} variant="secondary">
-                  {record.channelStatus}
-                </Badge>
-              </div>
-              <div className="mt-3 grid gap-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Channel</span><span>{record.channel}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Offer</span><span>{record.offerName}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Expected</span><span>{money(record.expectedRevenue)}</span></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editCampaign(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button onClick={() => approveCampaign(record)} size="sm" type="button" variant="outline"><RiCheckboxCircleLine className="size-4" /> Approve</Button>
-                <Button onClick={() => pauseCampaign(record)} size="sm" type="button" variant="outline"><RiPauseCircleLine className="size-4" /> Pause</Button>
-                <Button onClick={() => completeCampaign(record)} size="sm" type="button" variant="outline">Complete</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

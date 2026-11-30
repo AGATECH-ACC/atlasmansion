@@ -35,8 +35,8 @@ test("Finance control console supports supplier bill, payout, correction and clo
     "Finance queue list",
     "Approve",
     "Move draft",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

@@ -3,6 +3,7 @@ import type { Client } from "@/lib/db/types";
 
 export type PeopleCrmPerson = Pick<Client, "id" | "name" | "phone" | "email" | "company" | "source" | "created_at"> & {
   remoteId?: string;
+  billing_address?: string | null;
 };
 
 export const PEOPLE_CRM_STORAGE_KEY = "atlas-maison-people-crm";
@@ -31,6 +32,7 @@ export function clientToPeopleCrmPerson(client: Client): PeopleCrmPerson {
     phone: client.phone,
     email: client.email,
     company: client.company,
+    billing_address: client.billing_address,
     source: client.source,
     created_at: client.created_at
   };

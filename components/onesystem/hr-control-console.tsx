@@ -560,7 +560,7 @@ async function syncStaff(record: StaffRecord, nextRows: StaffRecord[]) {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <MetricCard detail="Active staff records" label="Active Staff" value={`${totals.activeStaff}`} />
           <MetricCard detail="Owner, manager, staff, viewer" label="Role Types" value={`${totals.roleCount}`} />
           <MetricCard detail="Draft staff records" label="Onboarding" value={`${totals.onboarding}`} />
@@ -635,30 +635,9 @@ async function syncStaff(record: StaffRecord, nextRows: StaffRecord[]) {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((record) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${record.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{record.fullName}</div>
-                  <p className="text-xs text-muted-foreground">{record.role} - {record.outlets.join(", ")}</p>
-                </div>
-                <Badge className={statusClass(record)} variant="secondary">{record.status}</Badge>
-              </div>
-              <div className="mt-3 grid gap-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Shift</span><span>{record.shiftName}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Coverage</span><span>{record.shiftStatus}</span></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editStaff(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button onClick={() => void markActive(record)} size="sm" type="button" variant="outline"><RiUserFollowLine className="size-4" /> Active</Button>
-                <Button onClick={() => void deactivateStaff(record)} size="sm" type="button" variant="outline"><RiShieldUserLine className="size-4" /> Disable</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

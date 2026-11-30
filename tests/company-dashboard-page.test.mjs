@@ -104,7 +104,7 @@ test("Company Dashboard keeps lower operational drilldown sections removed", () 
   [
     "Company Performance",
     "Snapshot",
-    "Outstanding AR",
+    "Catering job AR",
     "Enabled modules",
     "Data status",
     "RiBuilding2Line",

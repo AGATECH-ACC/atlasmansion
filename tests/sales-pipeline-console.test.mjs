@@ -69,8 +69,8 @@ test("Daily sales input console focuses phase one on FeedMe daily sales only", (
     "Delete the old sales record",
     "duplicateReport",
     "No daily sales records yet.",
-    "xl:hidden",
-    "xl:block",
+    'mobileBreakpoint="xl"',
+    "record-list",
     "min-w-[1120px]",
     "table-fixed",
     "break-all"

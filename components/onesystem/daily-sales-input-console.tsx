@@ -1518,7 +1518,7 @@ export function DailySalesInputConsole() {
             </div>
           </section>
 
-          <section className="grid gap-4 md:grid-cols-4">
+          <section className="mobile-metrics grid gap-4 md:grid-cols-4">
             <MetricCard detail={`${filteredRows.length} daily records`} label="All Daily Sales" value={money(totalRevenue)} />
             <MetricCard detail={latest || "No report date"} label="Latest Daily Total" value={money(latestTotal)} />
             <MetricCard detail="Draft or pending rows" label="Pending Review" value={`${pendingRows}`} />
@@ -1543,65 +1543,10 @@ export function DailySalesInputConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 xl:hidden">
-          {!filteredRows.length ? (
-            <div className="rounded-2xl border bg-background p-6 text-center text-sm text-muted-foreground">
-              No daily sales records yet.
-            </div>
-          ) : null}
-          {filteredRows.map((row) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${row.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{row.outletName}</div>
-                  <p className="text-xs text-muted-foreground">{row.date} - {row.sourceSystem}</p>
-                </div>
-                <Badge variant="secondary">{row.status}</Badge>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <p className="text-muted-foreground">Total sales</p>
-                  <p className="font-semibold">{money(row.totalSales)}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Payments</p>
-                  <p className="font-semibold">{money(paymentTotal(row))}</p>
-                </div>
-                <div className="col-span-2 min-w-0">
-                  <p className="text-muted-foreground">Source</p>
-                  <p className="font-semibold">{row.sourceSystem}</p>
-                  <p className="break-all text-xs text-muted-foreground">{row.sourceRowId ?? "No source row id"}</p>
-                </div>
-                <div className="col-span-2 min-w-0">
-                  <p className="text-muted-foreground">Batch</p>
-                  <p className="inline-flex max-w-full items-center gap-1 break-all font-semibold">
-                    <RiFileList3Line className="size-4 shrink-0" />
-                    {row.importBatchId ?? "Pending"}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button className="gap-2" onClick={() => void openDailyRowDetails(row)} size="sm" type="button" variant="outline">
-                  <RiEyeLine className="size-4" />
-                  View
-                </Button>
-                {canApproveDailySale(row) ? (
-                  <Button className="gap-2 text-emerald-700" onClick={() => void approveDailySalesRow(row)} size="sm" type="button" variant="outline">
-                    <RiCheckboxCircleLine className="size-4" />
-                    Approve
-                  </Button>
-                ) : null}
-                <Button className="gap-2 text-destructive" onClick={() => void deleteDailySalesRow(row)} size="sm" type="button" variant="outline">
-                  <RiDeleteBinLine className="size-4" />
-                  Delete
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background xl:block">
-          <Table className="min-w-[1120px] table-fixed">
+
+        <div className="record-list rounded-2xl border bg-background">
+          <Table mobileBreakpoint="xl" className="min-w-[1120px] table-fixed">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[110px]">Date</TableHead>

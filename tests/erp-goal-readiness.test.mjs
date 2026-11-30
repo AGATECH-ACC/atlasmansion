@@ -106,8 +106,9 @@ test("primary ERP consoles are responsive with mobile cards and desktop tables w
   for (const consolePath of businessConsoles) {
     const source = read(consolePath);
 
-    assert.match(source, /(md|xl):hidden/, `${consolePath} should provide mobile or constrained-width list cards`);
-    assert.match(source, /(md|xl):block/, `${consolePath} should provide desktop table/list layout`);
+    const usesSharedRecords = source.includes("record-list") && source.includes("<Table");
+    const usesDedicatedCards = /(md|xl):hidden/.test(source) && /(md|xl):block/.test(source);
+    assert.ok(usesSharedRecords || usesDedicatedCards, `${consolePath} needs a responsive record view`);
   }
 });
 

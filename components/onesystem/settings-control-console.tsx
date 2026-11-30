@@ -644,27 +644,9 @@ export function SettingsControlConsole() {
               </section>
             </FormDialog>
 
-            <div className="grid gap-2 md:hidden">
-              {outlets.map((outlet) => (
-                <div className="rounded-2xl border bg-background p-4" key={outlet.id}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="font-medium">{outlet.name}</div>
-                      <p className="text-xs text-muted-foreground">{outlet.id}</p>
-                    </div>
-                    <Badge>{outlet.outletType}</Badge>
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <Button onClick={() => editOutlet(outlet)} size="sm" type="button" variant="outline">Edit</Button>
-                    <Button className="text-destructive" onClick={() => void deleteOutlet(outlet.id)} size="sm" type="button" variant="outline">
-                      <RiDeleteBinLine className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
 
-            <div className="hidden rounded-2xl border bg-background md:block">
+
+            <div className="record-list rounded-2xl border bg-background">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -738,27 +720,9 @@ export function SettingsControlConsole() {
               </section>
             </FormDialog>
 
-            <div className="grid gap-2 md:hidden">
-              {categories.map((category) => (
-                <div className="rounded-2xl border bg-background p-4" key={category.id}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="font-medium">{category.name}</div>
-                      <p className="text-xs text-muted-foreground">{category.id}</p>
-                    </div>
-                    <Badge>{category.reportingGroup}</Badge>
-                  </div>
-                  <div className="mt-3 flex gap-2">
-                    <Button onClick={() => editCategory(category)} size="sm" type="button" variant="outline">Edit</Button>
-                    <Button className="text-destructive" onClick={() => void deleteCategory(category.id)} size="sm" type="button" variant="outline">
-                      <RiDeleteBinLine className="size-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
 
-            <div className="hidden rounded-2xl border bg-background md:block">
+
+            <div className="record-list rounded-2xl border bg-background">
               <Table>
                 <TableHeader>
                   <TableRow>

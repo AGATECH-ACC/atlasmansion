@@ -60,7 +60,7 @@ test("Product catalog console manages products and syncs to Supabase tables", ()
   assert.equal(source.includes("Restore seed"), false);
   assert.equal(source.includes("seedSupabaseProducts"), false);
   assert.equal(source.includes("resetSeedCatalog"), false);
-  assert.equal(source.includes('key={`mobile-${productCatalogKey(product)}`}'), true);
+  assert.equal(source.includes("record-list"), true);
   assert.equal(source.includes('key={productCatalogKey(product)}'), true);
 });
 

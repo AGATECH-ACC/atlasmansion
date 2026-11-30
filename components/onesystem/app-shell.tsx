@@ -50,6 +50,7 @@ import {
   SidebarRail,
   SidebarTrigger
 } from "@/components/ui/sidebar";
+import { SidebarNavigationLink } from "@/components/onesystem/sidebar-navigation-link";
 import { AuthSessionControl } from "@/components/onesystem/auth-session-control";
 import { LiveSupabaseAuthGate } from "@/components/onesystem/live-supabase-auth-gate";
 import { activeClient, navItems } from "@/data/onesystem";
@@ -67,6 +68,7 @@ const moduleChildren: Record<string, Array<{ href: string; label: string }>> = {
   "/finance": [
     { href: "/finance", label: "Finance dashboard" },
     { href: "/finance/expenses", label: "Expenses" },
+    { href: "/finance/invoices", label: "Invoices" },
     { href: "/supplier", label: "Supplier Management" },
     { href: "/finance/month-close", label: "Month close" }
   ],
@@ -150,7 +152,7 @@ function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: st
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <Link
+            <SidebarNavigationLink
               className="flex min-h-14 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm outline-hidden transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               href="/company-dashboard"
             >
@@ -168,7 +170,7 @@ function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: st
                 <span className="truncate font-semibold">{activeClient.businessName}</span>
                 <span className="truncate text-xs text-muted-foreground">{eyebrow}</span>
               </span>
-            </Link>
+            </SidebarNavigationLink>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -204,12 +206,12 @@ function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: st
 
                               return (
                                 <SidebarMenuSubItem key={`${item.href}-${child.href}-${child.label}`}>
-                                  <Link
+                                  <SidebarNavigationLink
                                     className={`${sidebarSubLinkClass} ${childActive ? sidebarActiveClass : ""}`}
                                     href={child.href}
                                   >
                                     <span>{child.label}</span>
-                                  </Link>
+                                  </SidebarNavigationLink>
                                 </SidebarMenuSubItem>
                               );
                             })}
@@ -225,7 +227,6 @@ function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: st
         })}
       </SidebarContent>
       <SidebarFooter>
-        <AuthSessionControl />
         <div className="rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-3 text-xs text-sidebar-foreground/75">
           <div className="mb-2 flex items-center gap-2 font-medium text-sidebar-foreground">
             <RiBuilding2Line />
@@ -260,6 +261,7 @@ export function OneSystemShell({
 
   return (
     <SidebarProvider
+      className="onesystem-workspace"
       style={
         {
           "--sidebar-width": "18rem",
@@ -269,7 +271,7 @@ export function OneSystemShell({
     >
       <DeleteConfirmationHost />
       <AtlasSidebar activeHref={activeHref} eyebrow={eyebrow} />
-      <SidebarInset className="relative min-h-svh overflow-hidden bg-[#f8f3f2]">
+      <SidebarInset className="relative min-h-svh min-w-0 overflow-x-clip bg-[#f8f3f2]">
         <div aria-hidden="true" className="admin-brand-watermark">
           <Image
             alt=""
@@ -280,29 +282,30 @@ export function OneSystemShell({
             src="/brand/atlas-maison-mark.png"
           />
         </div>
-        <header className="relative z-10 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/88 px-4 backdrop-blur-md sm:px-6">
-          <SidebarTrigger className="-ml-1" />
+        <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/88 px-4 backdrop-blur-md sm:px-6">
+          <SidebarTrigger className="-ml-1 size-11 shrink-0" />
           <Separator className="mr-2 data-vertical:h-4" orientation="vertical" />
-          <Breadcrumb>
-            <BreadcrumbList>
+          <Breadcrumb className="min-w-0 flex-1">
+            <BreadcrumbList className="flex-nowrap gap-1 overflow-hidden sm:gap-2">
               <BreadcrumbItem>
                 <span className="hidden sm:inline">{activeClient.businessName}</span>
                 <span className="sm:hidden">{activeClient.brandShortName}</span>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbPage>{section}</BreadcrumbPage>
+                <BreadcrumbPage className="truncate text-xs sm:text-sm">{section}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
+          <div className="ml-auto shrink-0"><AuthSessionControl /></div>
         </header>
-        <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6 [&>*]:shrink-0">
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-4 p-3 sm:gap-6 sm:p-6 [&>*]:shrink-0">
           <Card className="rounded-[1.75rem] bg-card/95 shadow-sm backdrop-blur-sm">
             <CardHeader>
               <div>
-                <Badge className="mb-4 w-fit">{eyebrow}</Badge>
-                <CardTitle className="text-3xl font-semibold tracking-tight sm:text-5xl">{title}</CardTitle>
-                <CardDescription className="mt-3 max-w-3xl text-base">{description}</CardDescription>
+                <Badge className="mb-2 w-fit sm:mb-4">{eyebrow}</Badge>
+                <CardTitle className="text-2xl font-semibold tracking-tight sm:text-5xl">{title}</CardTitle>
+                <CardDescription className="mt-2 max-w-3xl text-sm sm:mt-3 sm:text-base">{description}</CardDescription>
               </div>
             </CardHeader>
           </Card>

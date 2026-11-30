@@ -28,8 +28,8 @@ test("Inventory control console supports stock counts, reorder requests and resp
     "Stock list",
     "Request",
     "Delete",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

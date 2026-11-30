@@ -26,8 +26,8 @@ test("Import cleanup console supports upload, row fixing, approval and mapping e
     "Save mapping template",
     "sourcerowid",
     "totalsales",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

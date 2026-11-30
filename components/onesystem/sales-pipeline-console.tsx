@@ -583,6 +583,8 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
   const [productSearch, setProductSearch] = useState("");
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [eventSalesOpen, setEventSalesOpen] = useState(false);
+  const [eventSalesStatus, setEventSalesStatus] = useState("");
   const [syncStatus, setSyncStatus] = useState(hasBrowserSupabaseEnv() ? `Supabase ${moduleLabel} sync ready` : `Local ${moduleLabel} active`);
   const [eventRows, setEventRows] = useState<EventSaleRow[]>(() => loadLocalEventSales());
   const [eventDate, setEventDate] = useState(todayIso());
@@ -724,6 +726,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
     const date = eventDraft.date || todayIso();
 
     if (amount <= 0) {
+      setEventSalesStatus("Enter the Event Sales amount before saving.");
       setSyncStatus("Enter the Event Sales amount before saving.");
       return;
     }
@@ -742,6 +745,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
     setEventDate(date);
     setEventDraft((current) => ({ ...current, date, amount: "" }));
     setSyncStatus("Event Sales saved with Atlas / Atlantis split.");
+    setEventSalesStatus("Event Sales saved with Atlas / Atlantis split.");
   }
 
   async function deleteEventSale(row: EventSaleRow) {
@@ -752,6 +756,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
     setEventRows(nextRows);
     saveLocalEventSales(nextRows);
     setSyncStatus("Event Sales record deleted.");
+    setEventSalesStatus("Event Sales record deleted.");
   }
 
   function updateDraft(field: keyof SalesDraft, value: string | boolean) {
@@ -1290,7 +1295,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm text-muted-foreground">Sales Collected</p>
             <p className="text-3xl font-semibold">{money(totals.salesCollected)}</p>
@@ -1310,12 +1315,18 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
         </section>
 
         {isCatering ? (
-          <section className="grid gap-4 rounded-2xl border bg-background p-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <h3 className="font-semibold">Event Sales</h3>
-                <p className="text-sm text-muted-foreground">Record Catering, Gift Box or Full Moon sales and let the system split Atlas / Atlantis.</p>
-              </div>
+          <FormDialog
+            closeLabel="Close event sales"
+            description="Record Catering, Gift Box, Full Moon or Supply sales and let the system split Atlas / Atlantis."
+            onClose={() => setEventSalesOpen(false)}
+            open={eventSalesOpen}
+            testId="event-sales-dialog"
+            title="Event Sales"
+            widthClassName="max-w-6xl"
+          >
+          <section className="grid gap-4">
+            <label className="flex flex-wrap items-center justify-end gap-3 text-sm font-medium">
+              View date
               <Input
                 aria-label="Event sales view date"
                 className="max-w-[180px]"
@@ -1326,7 +1337,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
                 type="date"
                 value={eventDate}
               />
-            </div>
+            </label>
 
             <div className="grid gap-3 md:grid-cols-3">
               <div className="rounded-2xl border bg-muted/20 p-4">
@@ -1381,7 +1392,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
 
               <div className="grid gap-2">
                 {activeEventRows.length ? activeEventRows.map((row) => (
-                  <div className="grid gap-3 rounded-2xl border bg-muted/20 p-3 text-sm md:grid-cols-[1fr_110px_110px_110px_auto] md:items-center" key={row.id}>
+                  <div className="grid gap-3 rounded-2xl border bg-muted/20 p-3 text-sm sm:grid-cols-2 xl:grid-cols-[1fr_80px_80px_80px_auto] xl:items-center" key={row.id}>
                     <div>
                       <p className="font-medium">{row.type}</p>
                       <p className="text-muted-foreground">Customer source: {row.customerSource}</p>
@@ -1409,7 +1420,9 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
                 )}
               </div>
             </div>
+            {eventSalesStatus ? <p role="status" className="rounded-xl border bg-muted/30 px-4 py-3 text-sm">{eventSalesStatus}</p> : null}
           </section>
+          </FormDialog>
         ) : null}
 
         <FormDialog
@@ -1589,6 +1602,12 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
             <p className="text-sm text-muted-foreground">Each job can be edited, paid, invoiced or removed.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {isCatering ? (
+              <Button className="gap-2" onClick={() => { setEventSalesStatus(""); setEventSalesOpen(true); }} type="button" variant="outline">
+                <RiBankCardLine className="size-4" />
+                Event Sales
+              </Button>
+            ) : null}
             <Button className="gap-2" onClick={openCreateJob} type="button">
               <RiAddLine className="size-4" />
               Create job
@@ -1603,36 +1622,9 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((job) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${job.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{job.client}</div>
-                  <p className="text-xs text-muted-foreground">{job.jobRef} - {job.eventDate}</p>
-                </div>
-                <Badge className={statusClass(job)} variant="secondary">{jobStatusLabel(job)}</Badge>
-              </div>
-              <div className="mt-3 grid gap-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Total</span><span>{money(job.totalAmount)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Outstanding</span><span>{money(outstanding(job))}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Event</span><span>{job.eventType}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Quote</span><span>{job.quotationStatus}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Company</span><span>{allocationLabel(job.companyAllocations ?? defaultCompanyAllocations)}</span></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editJob(job)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button onClick={() => downloadJobQuotation(job)} size="sm" type="button" variant="outline"><RiDownloadLine className="size-4" /> Quote PDF</Button>
-                <Button onClick={() => void markDeposit(job)} size="sm" type="button" variant="outline"><RiBankCardLine className="size-4" /> Deposit</Button>
-                <Button onClick={() => void markBalance(job)} size="sm" type="button" variant="outline"><RiBankCardLine className="size-4" /> Balance</Button>
-                <Button onClick={() => void issueInvoice(job)} size="sm" type="button" variant="outline"><RiFileList3Line className="size-4" /> Invoice</Button>
-                <Button className="text-destructive" onClick={() => void deleteJob(job)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /> Delete</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

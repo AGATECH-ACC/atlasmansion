@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { RiArrowRightLine, RiLockLine, RiShieldCheckLine } from "@remixicon/react";
+import { RiArrowRightLine, RiErrorWarningLine, RiLockLine, RiShieldCheckLine } from "@remixicon/react";
 import type { Session } from "@supabase/supabase-js";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,27 @@ import { activeClient } from "@/data/onesystem";
 import { createBrowserSupabaseClient, hasBrowserSupabaseEnv } from "@/lib/supabase/browser";
 import { ensureBrowserProfile } from "@/lib/supabase/profile-bootstrap";
 
+async function withSignInTimeout<T>(request: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Sign-in is taking too long. Check your connection and try again.")), 20_000);
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function signInErrorMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  if (/invalid login credentials/i.test(message)) return "Incorrect email or password. Please try again.";
+  if (/fetch|network|load failed/i.test(message)) return "Cannot reach the sign-in service. Check your connection and try again.";
+  return message || "Unable to sign in. Please try again.";
+}
+
 export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -21,27 +42,31 @@ export function LoginForm() {
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState("Enter your account details to continue.");
   const [busy, setBusy] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const supabaseReady = hasBrowserSupabaseEnv();
 
   useEffect(() => {
+    setHydrated(true);
     const supabase = createBrowserSupabaseClient();
     if (!supabase) {
-      setStatus("The sign-in service is not configured yet.");
+      setErrorMessage("The sign-in service is not configured yet. Please contact your administrator.");
       return;
     }
 
-    supabase.auth.getSession().then(({ data }) => {
+    withSignInTimeout(supabase.auth.getSession()).then(({ data, error }) => {
+      if (error) throw error;
       setSession(data.session ?? null);
       if (data.session) {
-        void ensureBrowserProfile(supabase, data.session);
+        void ensureBrowserProfile(supabase, data.session).catch(() => {});
         setStatus("You are signed in. Your workspace is ready.");
       }
-    });
+    }).catch((error: unknown) => setErrorMessage(signInErrorMessage(error)));
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       if (nextSession) {
-        void ensureBrowserProfile(supabase, nextSession);
+        setErrorMessage(null);
         setStatus("You are signed in. Your workspace is ready.");
       }
     });
@@ -51,36 +76,34 @@ export function LoginForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) {
-      setStatus("The sign-in service is not configured yet.");
-      return;
-    }
+    if (busy || !hydrated) return;
 
     setBusy(true);
+    setErrorMessage(null);
     setStatus("Checking your account details...");
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password
-    });
+    try {
+      const supabase = createBrowserSupabaseClient();
+      if (!supabase) throw new Error("The sign-in service is not configured yet. Please contact your administrator.");
+      const { data, error } = await withSignInTimeout(supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      }));
+      if (error) throw error;
+      if (!data.session) throw new Error("Sign-in did not complete. Please try again.");
 
-    setBusy(false);
-
-    if (error) {
-      setStatus(error.message);
-      return;
+      setSession(data.session);
+      // Profile setup must not keep a successful sign-in on this page.
+      void ensureBrowserProfile(supabase, data.session).catch(() => {});
+      setStatus("Signed in. Opening your workspace...");
+      router.push("/company-dashboard");
+      router.refresh();
+    } catch (error) {
+      setErrorMessage(signInErrorMessage(error));
+      setStatus("Please try signing in again.");
+    } finally {
+      setBusy(false);
     }
-
-    if (data.session) {
-      await ensureBrowserProfile(supabase, data.session);
-    }
-
-    setSession(data.session ?? null);
-    setStatus("Signed in. Opening your workspace...");
-    router.push("/company-dashboard");
-    router.refresh();
   }
 
   async function handleSignOut() {
@@ -173,7 +196,7 @@ export function LoginForm() {
                       <Input
                         autoComplete="email"
                         className="h-12 rounded-xl bg-muted/35 px-4 text-base shadow-none placeholder:text-muted-foreground/55"
-                        disabled={!supabaseReady || busy}
+                        disabled={!hydrated || !supabaseReady || busy}
                         onChange={(event) => setEmail(event.target.value)}
                         placeholder="name@company.com"
                         required
@@ -186,7 +209,7 @@ export function LoginForm() {
                       <Input
                         autoComplete="current-password"
                         className="h-12 rounded-xl bg-muted/35 px-4 text-base shadow-none placeholder:text-muted-foreground/55"
-                        disabled={!supabaseReady || busy}
+                        disabled={!hydrated || !supabaseReady || busy}
                         onChange={(event) => setPassword(event.target.value)}
                         placeholder="Enter your password"
                         required
@@ -194,12 +217,23 @@ export function LoginForm() {
                         value={password}
                       />
                     </label>
-                    <Button className="mt-1 h-12 rounded-xl px-5 text-base" disabled={!supabaseReady || busy} type="submit">
-                      {busy ? "Signing in..." : "Continue to workspace"}
+                    <Button className="mt-1 h-12 rounded-xl px-5 text-base" disabled={!hydrated || !supabaseReady || busy} type="submit">
+                      {!hydrated ? "Loading sign-in..." : busy ? "Signing in..." : "Continue to workspace"}
                       <RiArrowRightLine data-icon="inline-end" />
                     </Button>
                   </form>
                 )}
+
+                {errorMessage ? (
+                  <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                    <RiErrorWarningLine aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+                    <div>
+                      <p className="font-semibold">Unable to sign in</p>
+                      <p className="mt-1">{errorMessage}</p>
+                    </div>
+                  </div>
+                ) : null}
+                <noscript><p role="alert">JavaScript is required to sign in. Enable JavaScript and reload this page.</p></noscript>
 
                 <div className="flex items-start gap-2 border-t border-border pt-5 text-sm text-muted-foreground">
                   <RiShieldCheckLine className="mt-0.5 size-4 shrink-0 text-primary" />

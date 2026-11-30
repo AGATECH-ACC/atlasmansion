@@ -470,6 +470,10 @@ export type WastageLog = {
 };
 
 export type Client = {
+  billing_address?: string | null;
+  external_source?: string | null;
+  external_id?: string | null;
+  import_metadata?: Json | null;
   id: string;
   name: string;
   phone: string | null;
@@ -545,6 +549,12 @@ export type PaymentMilestone = {
 };
 
 export type Invoice = {
+  company_key?: "bakery" | "cafe" | null;
+  balance_due?: number | null;
+  external_source?: string | null;
+  external_id?: string | null;
+  source_status?: string | null;
+  import_metadata?: Json | null;
   id: string;
   catering_job_id: string | null;
   invoice_ref: string;
@@ -554,6 +564,12 @@ export type Invoice = {
   issued_at: string | null;
   paid_at: string | null;
   created_at: string;
+  client_id: string | null;
+  invoice_date: string;
+  due_date: string | null;
+  document: Json | null;
+  created_by: string | null;
+  updated_at: string;
 };
 
 export type DeliveryTask = {

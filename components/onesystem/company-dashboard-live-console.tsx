@@ -9,9 +9,11 @@ import {
   RiStore2Line
 } from "@remixicon/react";
 
+import { CustomerInvoiceOverview } from "@/components/onesystem/customer-invoice-overview";
 import { Button } from "@/components/ui/button";
 import { modules } from "@/data/onesystem";
 import { erpRecordsStorageKey } from "@/lib/onesystem/erp-record-store";
+import { dashboardMonthLabel, dashboardMonths, rollupCompanyPeriod, type CompanyFilter, type MonthlyCompanyRollup } from "@/lib/onesystem/company-dashboard-period";
 import { createBrowserSupabaseClient, hasBrowserSupabaseEnv } from "@/lib/supabase/browser";
 
 type DepartmentRow = {
@@ -37,8 +39,6 @@ type TableCoverageRow = {
   tables: Array<{ name: string; count: number }>;
 };
 
-type CompanyFilter = "combined" | "bakery" | "cafe";
-
 type CompanyRollupRow = {
   company_key: CompanyFilter;
   company_name: string;
@@ -61,6 +61,7 @@ type CompanyDashboardState = {
   tableCoverageRows: TableCoverageRow[];
   outletRows: Array<{ name: string; type: string; status: string }>;
   companyRollups: CompanyRollupRow[];
+  monthlyRollups: MonthlyCompanyRollup[] | null;
 };
 
 type StoredProductSalesLine = {
@@ -101,12 +102,6 @@ type LocalErpRecord = {
   amount?: string;
 };
 
-function companyDisplayName(companyKey: CompanyFilter) {
-  if (companyKey === "bakery") return "Atlas";
-  if (companyKey === "cafe") return "Atlantis";
-  return "Combined";
-}
-
 const PRODUCT_SALES_LINES_STORAGE_KEY = "atlas-maison-feedme-product-sales-lines";
 const IMPORT_ROWS_STORAGE_KEY = "atlas-maison-import-rows";
 
@@ -126,6 +121,7 @@ const lockedDashboard: CompanyDashboardState = {
   netPosition: 0,
   activeJobs: 0,
   enabledModules: modules.length,
+  monthlyRollups: null,
   departmentRows: [
     { label: "Sales", status: "Sign in required", detail: "Live pipeline, invoices and receivables load after Supabase auth.", href: "/sales" },
     { label: "Operation", status: "Sign in required", detail: "Live batches, transfer, stock and wastage load after Supabase auth.", href: "/operations" },
@@ -448,7 +444,7 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
     supabase.from("customer_segments").select("*", { count: "exact", head: true }),
     supabase.from("staff_outlet_access").select("*", { count: "exact", head: true }),
     supabase.from("approvals").select("*", { count: "exact", head: true }),
-    supabase.from("company_pnl_monthly").select("company_key,company_name,total_revenue,total_expenses,outstanding_ar,net_profit")
+    supabase.from("company_pnl_monthly").select("company_key,company_name,month_start,total_revenue,total_expenses,outstanding_ar,net_profit")
   ]);
 
   const criticalErrors = [
@@ -481,33 +477,11 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
   const totalRevenue = feedmeRevenue + cateringRevenue;
   const financeOutflowTotal = expenseTotal + supplierBillTotal + payoutTotal;
   const netPosition = totalRevenue - financeOutflowTotal;
-  const companyRollupMap = new Map<CompanyFilter, CompanyRollupRow>();
-
-  for (const row of companyPnlResult.data ?? []) {
-    const companyKey = row.company_key === "bakery" || row.company_key === "cafe" ? row.company_key : "combined";
-    const current = companyRollupMap.get(companyKey) ?? {
-      company_key: companyKey,
-      company_name: companyDisplayName(companyKey),
-      total_revenue: 0,
-      total_expenses: 0,
-      outstanding_ar: 0,
-      net_profit: 0
-    };
-
-    companyRollupMap.set(companyKey, {
-      ...current,
-      total_revenue: current.total_revenue + Number(row.total_revenue ?? 0),
-      total_expenses: current.total_expenses + Number(row.total_expenses ?? 0),
-      outstanding_ar: current.outstanding_ar + Number(row.outstanding_ar ?? 0),
-      net_profit: current.net_profit + Number(row.net_profit ?? 0)
-    });
-  }
-
-  const companyRollups = [
-    companyRollupMap.get("combined") ?? { company_key: "combined" as const, company_name: "Combined", total_revenue: totalRevenue, total_expenses: financeOutflowTotal, outstanding_ar: 0, net_profit: netPosition },
-    companyRollupMap.get("bakery") ?? { company_key: "bakery" as const, company_name: "Atlas", total_revenue: totalRevenue, total_expenses: financeOutflowTotal, outstanding_ar: 0, net_profit: netPosition },
-    companyRollupMap.get("cafe") ?? { company_key: "cafe" as const, company_name: "Atlantis", total_revenue: 0, total_expenses: 0, outstanding_ar: 0, net_profit: 0 }
-  ];
+  const companyRollups = companyPnlResult.error ? [
+    { company_key: "combined" as const, company_name: "Combined", total_revenue: totalRevenue, total_expenses: financeOutflowTotal, outstanding_ar: 0, net_profit: netPosition },
+    { company_key: "bakery" as const, company_name: "Atlas", total_revenue: 0, total_expenses: 0, outstanding_ar: 0, net_profit: 0 },
+    { company_key: "cafe" as const, company_name: "Atlantis", total_revenue: 0, total_expenses: 0, outstanding_ar: 0, net_profit: 0 }
+  ] : (["combined", "bakery", "cafe"] as const).map(company => rollupCompanyPeriod(companyPnlResult.data ?? [], company, "all"));
   const activeJobs = cateringRows.filter((job) => job.status !== "completed" && job.status !== "cancelled").length;
   const unpaidJobs = cateringRows.filter((job) => !job.deposit_paid_at || !job.balance_paid_at).length;
   const pendingExpenseCount = expenseRows.filter((expense) => expense.status !== "approved").length;
@@ -525,7 +499,7 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
 
   return {
     source: "supabase",
-    syncStatus: "Live Supabase dashboard loaded.",
+    syncStatus: companyPnlResult.error ? "Monthly totals unavailable. Showing the all-records fallback." : "Live Supabase dashboard loaded.",
     totalRevenue,
     expenseTotal,
     netPosition,
@@ -533,6 +507,7 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
     enabledModules,
     outletRows: liveOutletRows,
     companyRollups,
+    monthlyRollups: companyPnlResult.error ? null : companyPnlResult.data ?? [],
     departmentRows: [
       { label: "Sales", status: `${cateringRows.length} jobs / ${unpaidJobs} unpaid`, detail: `${money(cateringRevenue)} across ${countOf(clientResult)} clients, ${countOf(quotationResult)} quotations and ${countOf(invoiceResult)} invoices`, href: "/sales" },
       { label: "Operation", status: `${countOf(productionBatchResult)} batches`, detail: `${countOf(productionPlanResult)} plans, ${countOf(batchItemResult)} batch items, ${countOf(transferResult)} transfers and ${countOf(wastageResult)} wastage logs`, href: "/operations" },
@@ -666,6 +641,8 @@ async function loadLiveDashboard(): Promise<CompanyDashboardState> {
 export function CompanyDashboardLiveConsole() {
   const [dashboard, setDashboard] = useState<CompanyDashboardState>(lockedDashboard);
   const [companyFilter, setCompanyFilter] = useState<CompanyFilter>("combined");
+  const [monthFilter, setMonthFilter] = useState("all");
+  const [invoiceMonths, setInvoiceMonths] = useState<string[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -674,6 +651,8 @@ export function CompanyDashboardLiveConsole() {
       if (mounted) {
         setDashboard(nextDashboard);
       }
+    }).catch(() => {
+      if (mounted) setDashboard({ ...lockedDashboard, syncStatus: "Unable to load dashboard data. Please reload to try again." });
     });
 
     return () => {
@@ -681,16 +660,22 @@ export function CompanyDashboardLiveConsole() {
     };
   }, []);
 
-  const selectedRollup = dashboard.companyRollups.find((row) => row.company_key === companyFilter) ?? dashboard.companyRollups[0];
+  const availableMonths = useMemo(() => [...new Set([...dashboardMonths(dashboard.monthlyRollups ?? []), ...invoiceMonths])].sort().reverse(), [dashboard.monthlyRollups, invoiceMonths]);
+  const periodLabel = dashboardMonthLabel(monthFilter);
+  const selectedRollup = useMemo(() => dashboard.monthlyRollups !== null
+    ? rollupCompanyPeriod(dashboard.monthlyRollups, companyFilter, monthFilter)
+    : dashboard.companyRollups.find((row) => row.company_key === companyFilter) ?? dashboard.companyRollups[0],
+  [dashboard.monthlyRollups, dashboard.companyRollups, companyFilter, monthFilter]);
+  const hasPeriodRecords = dashboard.monthlyRollups?.some(row => row.company_key === companyFilter && (monthFilter === "all" || row.month_start.startsWith(monthFilter))) ?? true;
   const netTone = selectedRollup.net_profit >= 0 ? "text-emerald-600" : "text-destructive";
   const headlineCards = useMemo(() => [
     { label: "Total Revenue", value: money(selectedRollup.total_revenue), detail: `${selectedRollup.company_name} FeedMe plus catering`, tone: "text-foreground", icon: RiStore2Line },
     { label: "Expenses", value: money(selectedRollup.total_expenses), detail: `${selectedRollup.company_name} approved expense allocation`, tone: "text-amber-700", icon: RiBankCardLine },
     { label: "Net Position", value: money(selectedRollup.net_profit), detail: "Revenue less allocated expenses", tone: netTone, icon: RiDashboardLine },
-    { label: "Active Jobs", value: String(dashboard.activeJobs), detail: "Open catering or route work", tone: "text-foreground", icon: RiFileList3Line }
+    { label: "Active Jobs", value: String(dashboard.activeJobs), detail: "Currently open · all companies and months", tone: "text-foreground", icon: RiFileList3Line }
   ], [dashboard.activeJobs, netTone, selectedRollup]);
   const operatingChecks = useMemo(() => [
-    { label: "Outstanding AR", value: money(selectedRollup.outstanding_ar), detail: "Balance still expected" },
+    { label: "Catering job AR", value: money(selectedRollup.outstanding_ar), detail: "Job balances · customer invoices shown below" },
     { label: "Enabled modules", value: String(dashboard.enabledModules), detail: "Live work areas" },
     { label: "Data status", value: dashboard.source === "supabase" ? "Live" : dashboard.source === "local" ? "Local" : "Locked", detail: dashboard.syncStatus }
   ], [dashboard.enabledModules, dashboard.source, dashboard.syncStatus, selectedRollup]);
@@ -706,24 +691,42 @@ export function CompanyDashboardLiveConsole() {
             </div>
             <h2 className="mt-2 text-2xl font-semibold tracking-normal">{selectedRollup.company_name} Snapshot</h2>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Revenue, expenses, net position and operating checks in one company view.</p>
+            <p className="mt-2 text-sm font-medium" aria-live="polite">Showing {periodLabel}</p>
           </div>
-          <div className="flex w-full flex-wrap gap-2 rounded-4xl border bg-muted/40 p-1 lg:w-auto">
-            {dashboard.companyRollups.map((row) => (
-              <Button
-                className="flex-1 lg:flex-none"
-                key={row.company_key}
-                onClick={() => setCompanyFilter(row.company_key)}
-                size="sm"
-                type="button"
-                variant={companyFilter === row.company_key ? "default" : "ghost"}
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:items-end">
+            <label className="flex items-center gap-3 text-sm font-medium">
+              Period
+              <select
+                className="h-10 min-w-48 flex-1 rounded-xl border bg-background px-3 text-sm disabled:opacity-50"
+                disabled={dashboard.monthlyRollups === null}
+                onChange={event => setMonthFilter(event.target.value)}
+                value={monthFilter}
               >
-                {row.company_name}
-              </Button>
-            ))}
+                <option value="all">All records</option>
+                {availableMonths.map(month => <option key={month} value={month}>{dashboardMonthLabel(month)}</option>)}
+              </select>
+            </label>
+            <div className="flex w-full flex-wrap gap-2 rounded-4xl border bg-muted/40 p-1 lg:w-auto">
+              {dashboard.companyRollups.map((row) => (
+                <Button
+                  className="flex-1 lg:flex-none"
+                  key={row.company_key}
+                  onClick={() => setCompanyFilter(row.company_key)}
+                  aria-pressed={companyFilter === row.company_key}
+                  size="sm"
+                  type="button"
+                  variant={companyFilter === row.company_key ? "default" : "ghost"}
+                >
+                  {row.company_name}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {!hasPeriodRecords ? <p role="status" className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">No financial records for {selectedRollup.company_name}{monthFilter === "all" ? "." : ` in ${periodLabel}.`}</p> : null}
+
+        <div className="mobile-metrics dashboard-metrics grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {headlineCards.map((card) => {
             const Icon = card.icon;
 
@@ -754,6 +757,7 @@ export function CompanyDashboardLiveConsole() {
           ))}
         </div>
       </section>
+      <CustomerInvoiceOverview month={monthFilter} company={companyFilter} onMonthsLoaded={setInvoiceMonths} />
     </div>
   );
 }

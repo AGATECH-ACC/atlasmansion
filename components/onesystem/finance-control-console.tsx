@@ -693,7 +693,7 @@ export function FinanceControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <MetricCard detail="Draft or pending money records" label="Pending Value" tone="warn" value={money(totals.pendingValue)} />
           <MetricCard detail="Approved finance records" label="Approved Value" tone="good" value={money(totals.approvedValue)} />
           <MetricCard detail="Owner queue" label="Needs Review" value={`${totals.pendingCount}`} />
@@ -764,30 +764,9 @@ export function FinanceControlConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((record) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${record.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{record.payeeName}</div>
-                  <p className="text-xs text-muted-foreground">{record.reference} - {recordTypeLabels[record.recordType]}</p>
-                </div>
-                <Badge className={statusClass(record.status)} variant="secondary">{record.status}</Badge>
-              </div>
-              <div className="mt-3 grid gap-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span>{money(record.amount)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Due</span><span>{record.dueDate}</span></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editRecord(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button onClick={() => void updateRecord(record, { status: "approved", nextAction: "Locked for reporting" })} size="sm" type="button" variant="outline"><RiCheckboxCircleLine className="size-4" /> Approve</Button>
-                <Button onClick={() => void updateRecord(record, { status: "draft", nextAction: "Review finance record" })} size="sm" type="button" variant="outline">Move draft</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

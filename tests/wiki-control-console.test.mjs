@@ -36,8 +36,8 @@ test("Wiki control console supports SOP, definition, workflow and table-map edit
     "Publish",
     "Approve",
     "Archive",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

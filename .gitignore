@@ -20,3 +20,13 @@
 # logs and operating-system files
 *.log
 .DS_Store
+
+# Supabase CLI local cache
+/supabase/.temp/
+
+# Python import tooling cache
+__pycache__/
+
+# Local exports, deployment inspection files, and temporary work
+/output/
+/tmp/

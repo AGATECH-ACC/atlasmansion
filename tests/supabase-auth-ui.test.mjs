@@ -27,9 +27,9 @@ test("login page uses a real Supabase Auth form instead of placeholder inputs", 
 test("ERP shell exposes session state and sign-out control", () => {
   assert.match(shellSource, /AuthSessionControl/);
   assert.match(shellSource, /LiveSupabaseAuthGate/);
-  assert.match(authControlSource, /Live sync off/);
-  assert.match(authControlSource, /Live sync on/);
-  assert.match(authControlSource, /ensureBrowserProfile/);
+  assert.match(authControlSource, /View profile/);
+  assert.match(authControlSource, /Account menu for/);
+  assert.match(authControlSource, /\.eq\("id", session\.user\.id\)/);
   assert.match(authControlSource, /signOut\(\{ scope: "local" \}\)/);
   assert.match(authControlSource, /href="\/login"/);
 });

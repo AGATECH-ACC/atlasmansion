@@ -43,8 +43,8 @@ test("Catering job detail console supports job editing, milestones, delivery and
     "Cancel job",
     "Payment milestones",
     "Execution checklist",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }
@@ -125,7 +125,6 @@ test("Catering quotation references can generate downloadable PDFs", () => {
     "downloadQuotationPdf",
     "downloadJobQuotation",
     "Download quotation PDF",
-    "Quote PDF",
     "Quotation PDF downloaded"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);

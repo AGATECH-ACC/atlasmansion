@@ -466,7 +466,7 @@ export function WikiControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <MetricCard detail="SOPs, definitions and rules" label="Wiki Records" value={`${totals.records}`} />
           <MetricCard detail="Published or approved" label="Live Knowledge" tone="good" value={`${totals.published}`} />
           <MetricCard detail="Draft or review records" label="Needs Review" tone="warn" value={`${totals.review}`} />
@@ -538,28 +538,9 @@ export function WikiControlConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((record) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${record.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{record.title}</div>
-                  <p className="text-xs text-muted-foreground">{record.kind} - {record.domain}</p>
-                </div>
-                <Badge className={statusClass(record.status)} variant="secondary">{record.status}</Badge>
-              </div>
-              <p className="mt-3 text-sm text-muted-foreground">{record.summary}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editWikiRecord(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button onClick={() => updateWikiRecord(record, { status: "published" }, "Wiki record published locally.")} size="sm" type="button" variant="outline"><RiBookOpenLine className="size-4" /> Publish</Button>
-                <Button onClick={() => updateWikiRecord(record, { status: "approved" }, "Wiki record approved locally.")} size="sm" type="button" variant="outline"><RiCheckboxCircleLine className="size-4" /> Approve</Button>
-                <Button onClick={() => updateWikiRecord(record, { status: "archived" }, "Wiki record archived locally.")} size="sm" type="button" variant="outline"><RiArchiveLine className="size-4" /> Archive</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

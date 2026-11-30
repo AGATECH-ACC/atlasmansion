@@ -40,8 +40,8 @@ test("Supplier console manages supplier master records", () => {
     "saveLocalErpRecords",
     "upsertSupabaseErpRecord",
     "logSupabaseErpRecordAction",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }

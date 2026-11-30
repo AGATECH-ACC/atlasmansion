@@ -618,7 +618,7 @@ export function OperationsControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-5">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-5">
           <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm text-muted-foreground">Planned</p>
             <p className="text-3xl font-semibold">{totals.planned}</p>
@@ -702,32 +702,9 @@ export function OperationsControlConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((row) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${row.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{row.item}</div>
-                  <p className="text-xs text-muted-foreground">{row.batchRef} - {row.planDate}</p>
-                </div>
-                <Badge className={statusClass(row)} variant="secondary">{operationStatus(row)}</Badge>
-              </div>
-              <div className="mt-3 grid gap-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Plan</span><span>{row.planned}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Produced</span><span>{row.produced}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Transfer / Received</span><span>{row.transfer} / {row.received}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Wastage</span><span>{row.wastage}</span></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editRow(row)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
-                <Button onClick={() => void sendTransfer(row)} size="sm" type="button" variant="outline"><RiTruckLine className="size-4" /> Transfer</Button>
-                <Button className="text-destructive" onClick={() => void deleteRow(row)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /> Delete</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

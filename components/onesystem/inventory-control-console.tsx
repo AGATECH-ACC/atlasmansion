@@ -576,7 +576,7 @@ export function InventoryControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-4 md:grid-cols-4">
+        <section className="mobile-metrics grid gap-4 md:grid-cols-4">
           <div className="rounded-2xl bg-muted/50 p-4">
             <p className="text-sm text-muted-foreground">Tracked Items</p>
             <p className="text-3xl font-semibold">{rows.length}</p>
@@ -652,36 +652,9 @@ export function InventoryControlConsole() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:hidden">
-          {filteredRows.map((row) => (
-            <div className="rounded-2xl border bg-background p-4" key={`mobile-${row.id}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-medium">{row.name}</div>
-                  <p className="text-xs text-muted-foreground">{row.category} - {row.supplier}</p>
-                </div>
-                <Badge className={statusClass(row)} variant="secondary">{stockStatus(row)}</Badge>
-              </div>
-              <div className="mt-3 grid gap-2 text-sm">
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">On hand</span>
-                  <span className="font-medium">{row.onHand} {row.unit}</span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-muted-foreground">Reorder</span>
-                  <span>{row.reorderAt} {row.unit}</span>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button onClick={() => editRow(row)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Count</Button>
-                <Button onClick={() => void requestPurchase(row)} size="sm" type="button" variant="outline"><RiShoppingBasket2Line className="size-4" /> Request</Button>
-                <Button className="text-destructive" onClick={() => void deleteRow(row)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /> Delete</Button>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        <div className="hidden rounded-2xl border bg-background md:block">
+
+        <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
               <TableRow>

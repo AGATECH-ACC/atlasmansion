@@ -25,8 +25,8 @@ test("Settings control console edits client settings, outlets, categories, and m
     "Product Categories",
     "Large Expense Approval",
     "Save settings",
-    "md:hidden",
-    "md:block"
+    "record-list",
+    "<Table"
   ]) {
     assert.equal(source.includes(token), true, `${token} should be present`);
   }
