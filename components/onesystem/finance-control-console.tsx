@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAddLine,
@@ -728,23 +730,27 @@ export function FinanceControlConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-semibold">Finance queue list</h3>
             <p className="text-sm text-muted-foreground">Manage supplier bills and payouts here. Use P&L adjustments for profit corrections; payouts settle balances and do not add another expense.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreateRecord} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateRecord} type="button">
               <RiAddLine className="size-4" />
               Create finance record
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search finance"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search finance"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -776,13 +782,13 @@ export function FinanceControlConsole() {
                   <TableCell className="text-right">{money(record.amount)}</TableCell>
                   <TableCell><Badge className={statusClass(record.status)} variant="secondary">{record.status}</Badge></TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       {record.recordType === "month_close_review" ? <Button asChild size="sm" variant="outline"><a href="/finance/month-close">Review month close</a></Button> : <>
                       <Button onClick={() => editRecord(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button onClick={() => void updateRecord(record, { status: "approved", nextAction: "Locked for reporting" })} size="sm" type="button" variant="outline">Approve</Button>
                       <Button onClick={() => void updateRecord(record, { status: "draft", nextAction: "Review finance record" })} size="sm" type="button" variant="outline">Move draft</Button>
                       <Button className="text-destructive" onClick={() => void deleteRecord(record)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button></>}
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

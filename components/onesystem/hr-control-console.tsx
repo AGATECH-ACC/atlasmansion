@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAddLine,
@@ -615,23 +617,27 @@ async function syncStaff(record: StaffRecord, nextRows: StaffRecord[]) {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 id="staff-access" className="scroll-mt-20 font-semibold">Staff access list</h3>
             <p className="text-sm text-muted-foreground">Each staff record can be edited, activated, deactivated or removed from the live roster.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreateStaff} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateStaff} type="button">
               <RiAddLine className="size-4" />
               Create staff
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search HR"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search HR"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -664,12 +670,12 @@ async function syncStaff(record: StaffRecord, nextRows: StaffRecord[]) {
                   </TableCell>
                   <TableCell><Badge className={statusClass(record)} variant="secondary">{record.status}</Badge></TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       <Button onClick={() => editStaff(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button onClick={() => void markActive(record)} size="sm" type="button" variant="outline">Active</Button>
                       <Button onClick={() => void deactivateStaff(record)} size="sm" type="button" variant="outline">Disable</Button>
                       <Button className="text-destructive" onClick={() => void deleteStaff(record)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

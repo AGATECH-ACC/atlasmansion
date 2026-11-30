@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions, RecordDetails } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAlertLine,
@@ -1442,7 +1444,7 @@ export function DailySalesInputConsole() {
               <CardTitle>Daily Sales</CardTitle>
               <CardDescription>Phase 1 focuses on Atlantis FeedMe daily sales only.</CardDescription>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <Badge className="w-fit" variant="secondary">{syncStatus}</Badge>
               <Button className="gap-2" data-testid="feedme-header-upload" onClick={openImportDialog} type="button">
                 <RiUploadCloud2Line className="size-4" /> Upload FeedMe report
@@ -1525,12 +1527,12 @@ export function DailySalesInputConsole() {
             <MetricCard detail="Payment total mismatch" label="Variance Rows" value={`${varianceRows}`} />
           </section>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h3 className="font-semibold">Daily record listing</h3>
             <p className="text-sm text-muted-foreground">{filteredRows.length} records shown for {periodLabel}.</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-[180px_180px_minmax(220px,1fr)]">
+          <div className="record-filters grid gap-2 sm:grid-cols-[180px_180px_minmax(220px,1fr)]">
             <NativeSelect label="Month filter" onChange={setPeriodFilter} value={periodFilter}>
               <option value="All">All records</option>
               {monthOptions.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}
@@ -1578,15 +1580,16 @@ export function DailySalesInputConsole() {
                   <TableCell><Badge variant="secondary">{row.status}</Badge></TableCell>
                   <TableCell className="whitespace-normal">
                     <span className="font-medium">{row.sourceSystem}</span>
-                    <p className="break-all text-xs text-muted-foreground">{row.sourceRowId ?? "No source row id"}</p>
+                    <RecordDetails label="Source reference"><p className="break-all text-xs text-muted-foreground">{row.sourceRowId ?? "No source row id"}</p></RecordDetails>
                   </TableCell>
                   <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <span className="inline-flex min-w-0 max-w-[115px] items-center justify-end gap-1 whitespace-normal break-all text-right text-xs">
+                    <div className="record-footer flex items-center justify-end gap-2">
+                      <RecordDetails label="Import batch"><span className="inline-flex min-w-0 max-w-[115px] items-center justify-end gap-1 whitespace-normal break-all text-right text-xs">
                         <RiFileList3Line className="size-4 shrink-0" />
                         {row.importBatchId ?? "Pending"}
-                      </span>
-                      <Button aria-label={`View ${row.date} ${row.outletName}`} className="h-8 gap-1 px-2" onClick={() => void openDailyRowDetails(row)} size="sm" title="View daily sales details" type="button" variant="outline">
+                      </span></RecordDetails>
+                      <RecordActions label={`More actions for ${row.date} ${row.outletName}`}>
+                        <Button aria-label={`View ${row.date} ${row.outletName}`} className="h-8 gap-1 px-2" onClick={() => void openDailyRowDetails(row)} size="sm" title="View daily sales details" type="button" variant="outline">
                         <RiEyeLine className="size-4" />
                         View
                       </Button>
@@ -1599,6 +1602,7 @@ export function DailySalesInputConsole() {
                       <Button aria-label={`Delete ${row.date} ${row.outletName}`} className="size-8 text-destructive" onClick={() => void deleteDailySalesRow(row)} size="icon" type="button" variant="outline">
                         <RiDeleteBinLine className="size-4" />
                       </Button>
+                    </RecordActions>
                     </div>
                   </TableCell>
                 </TableRow>

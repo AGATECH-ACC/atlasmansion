@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions, RecordDetails } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiDeleteBinLine,
@@ -491,23 +493,27 @@ export function DocumentsControlConsole() {
           </div>
         </section>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 id="document-register" className="scroll-mt-20 font-semibold">Document Register</h3>
             <p className="text-sm text-muted-foreground">Every row has an owner table, owner record key and storage path.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openUploadDocument} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openUploadDocument} type="button">
               <RiUploadCloud2Line className="size-4" />
               Upload document
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search documents"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search documents"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -541,13 +547,13 @@ export function DocumentsControlConsole() {
                     <p className="text-xs text-muted-foreground">{row.ownerRecordKey || "Missing owner key"}</p>
                   </TableCell>
                   <TableCell><Badge>{row.status}</Badge></TableCell>
-                  <TableCell className="max-w-72 truncate font-mono text-xs">{row.storagePath}</TableCell>
+                  <TableCell className="max-w-72 truncate font-mono text-xs"><RecordDetails label="Storage location">{row.storagePath}</RecordDetails></TableCell>
                   <TableCell>
-                    <div className="flex justify-end">
+                    <RecordActions className="flex justify-end">
                       <Button className="text-destructive" onClick={() => void deleteDocument(row)} size="sm" type="button" variant="outline">
                         <RiDeleteBinLine className="size-4" />
                       </Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

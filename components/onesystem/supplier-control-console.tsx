@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAddLine,
@@ -652,14 +654,18 @@ export function SupplierControlConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h3 className="font-semibold">Supplier list</h3>
             <p className="text-sm text-muted-foreground">Use this master list before selecting suppliers in expenses and purchase flows.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button className="gap-2" onClick={openCreateSupplier} type="button"><RiAddLine className="size-4" /> Add supplier</Button>
-            <Input aria-label="Search suppliers" className="h-9 sm:w-72" onChange={(event) => setQuery(event.target.value)} placeholder="Search suppliers" value={query} />
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateSupplier} type="button"><RiAddLine className="size-4" /> Add supplier</Button>
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input aria-label="Search suppliers" className="h-9 sm:w-72" onChange={(event) => setQuery(event.target.value)} placeholder="Search suppliers" value={query} />
+            </div>
           </div>
         </div>
 
@@ -690,10 +696,10 @@ export function SupplierControlConsole() {
                   </TableCell>
                   <TableCell><Badge variant="secondary">{row.active ? "Active" : "Inactive"}</Badge></TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       <Button onClick={() => openEditSupplier(row)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button className="text-destructive" onClick={() => void deleteSupplier(row)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /> Delete</Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

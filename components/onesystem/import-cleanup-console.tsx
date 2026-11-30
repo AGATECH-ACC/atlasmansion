@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   RiCheckboxCircleLine,
@@ -1246,12 +1248,12 @@ export function ImportCleanupConsole() {
                         <TableCell><Badge>{row.status}</Badge></TableCell>
                         <TableCell className="max-w-72 whitespace-normal text-xs text-amber-700">{row.errors.join("; ") || "Ready"}</TableCell>
                         <TableCell>
-                          <div className="flex justify-end">
+                          <RecordActions className="flex justify-end">
                             <Button onClick={() => startFix(row)} size="sm" type="button" variant="outline">
                               <RiEditLine className="size-4" />
                               Fix
                             </Button>
-                          </div>
+                          </RecordActions>
                         </TableCell>
                       </TableRow>
                     );

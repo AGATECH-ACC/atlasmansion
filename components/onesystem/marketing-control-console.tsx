@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAddLine,
@@ -695,23 +697,27 @@ export function MarketingControlConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 id="campaigns" className="scroll-mt-20 font-semibold">Campaign list</h3>
             <p className="text-sm text-muted-foreground">Each campaign can be edited, approved, paused, completed or deleted from this GUI.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreateCampaign} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateCampaign} type="button">
               <RiAddLine className="size-4" />
               Create campaign
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search marketing"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search campaigns"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -753,13 +759,13 @@ export function MarketingControlConsole() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       <Button onClick={() => editCampaign(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button onClick={() => approveCampaign(record)} size="sm" type="button" variant="outline">Approve</Button>
                       <Button onClick={() => pauseCampaign(record)} size="sm" type="button" variant="outline">Pause</Button>
                       <Button onClick={() => completeCampaign(record)} size="sm" type="button" variant="outline">Complete</Button>
                       <Button className="text-destructive" onClick={() => void deleteCampaign(record)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAddLine,
@@ -632,23 +634,27 @@ export function InventoryControlConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-semibold">Stock list</h3>
             <p className="text-sm text-muted-foreground">Every row can be counted, reordered, requested or archived.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreateCount} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateCount} type="button">
               <RiAddLine className="size-4" />
               Add count
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search inventory"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search inventory"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -678,7 +684,7 @@ export function InventoryControlConsole() {
                   <TableCell><Badge className={statusClass(row)} variant="secondary">{stockStatus(row)}</Badge></TableCell>
                   <TableCell className="max-w-60 whitespace-normal text-sm text-muted-foreground">{row.lastMovement}</TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       <Button onClick={() => editRow(row)} size="sm" type="button" variant="outline">
                         <RiEditLine className="size-4" />
                         Count
@@ -690,7 +696,7 @@ export function InventoryControlConsole() {
                       <Button className="text-destructive" onClick={() => void deleteRow(row)} size="sm" type="button" variant="outline">
                         <RiDeleteBinLine className="size-4" />
                       </Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

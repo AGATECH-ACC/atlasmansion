@@ -30,6 +30,8 @@ test('responsive records retain data and actions once, with matching column labe
   assert.equal(html.split('Example Customer').length - 1, 1);
   assert.equal(html.split('<button').length - 1, 1);
   assert.equal(html.split('scope="col"').length - 1, 3);
+  assert.match(html, /data-mobile-label="Customer" data-mobile-kind="title"/);
+  assert.match(html, /data-mobile-label="Actions" data-mobile-kind="actions"/);
 });
 test('empty and spanning records keep their own message without a misleading column label', () => {
   assert.match(render([]), /colSpan="3".*?No records to show\./);
@@ -37,4 +39,13 @@ test('empty and spanning records keep their own message without a misleading col
   assert.match(html, /data-mobile-label=""[^>]*colSpan="3"/);
   assert.doesNotMatch(html, /mobile-record-label/);
   assert.match(html, /No matching customers/);
+});
+test('mobile cards identify money and status while preserving their original values', () => {
+  const html = renderToStaticMarkup(h(Table, null,
+    h(TableHeader, null, h(TableRow, null, ...['Product', 'Price', 'Status'].map(label => h(TableHead, { key: label }, label)))),
+    h(TableBody, null, h(TableRow, null,
+      h(TableCell, null, 'Coffee'), h(TableCell, null, 'RM 11.00'), h(TableCell, null, 'Active')))));
+  assert.match(html, /data-mobile-label="Price" data-mobile-kind="amount"/);
+  assert.match(html, /data-mobile-label="Status" data-mobile-kind="status" data-mobile-tone="positive"/);
+  assert.equal(html.split('RM 11.00').length - 1, 1);
 });

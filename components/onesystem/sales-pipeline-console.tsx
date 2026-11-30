@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -1603,29 +1605,32 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
               </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-semibold">Pipeline list</h3>
             <p className="text-sm text-muted-foreground">Each job can be edited, paid, invoiced or removed.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            {isCatering ? (
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">{isCatering ? (
               <Button className="gap-2" onClick={() => { setEventSalesOpen(true); }} type="button" variant="outline">
                 <RiBankCardLine className="size-4" />
                 Event Sales
               </Button>
             ) : null}
-            <Button className="gap-2" onClick={openCreateJob} type="button">
+<Button className="gap-2" onClick={openCreateJob} type="button">
               <RiAddLine className="size-4" />
               Create job
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search sales"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search sales"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -1677,7 +1682,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
                   <TableCell>{allocationLabel(job.companyAllocations ?? defaultCompanyAllocations)}</TableCell>
                   <TableCell><Badge className={statusClass(job)} variant="secondary">{jobStatusLabel(job)}</Badge></TableCell>
                   <TableCell className="w-[184px]">
-                    <div className="flex justify-end gap-1.5">
+                    <RecordActions className="flex justify-end gap-1.5">
                       <Button aria-label={`Edit ${job.jobRef}`} onClick={() => editJob(job)} size="icon-sm" title="Edit job" type="button" variant="outline">
                         <RiEditLine className="size-4" />
                       </Button>
@@ -1693,7 +1698,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
                       <Button aria-label={`Delete ${job.jobRef}`} className="text-destructive" onClick={() => void deleteJob(job)} size="icon-sm" title="Delete job" type="button" variant="outline">
                         <RiDeleteBinLine className="size-4" />
                       </Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

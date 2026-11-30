@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAddLine,
@@ -599,7 +601,7 @@ export function SettingsControlConsole() {
 
         <section className="grid gap-4 xl:grid-cols-2">
           <div className="grid gap-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="record-section-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 id="outlets" className="scroll-mt-20 font-semibold">Outlets</h3>
                 <p className="text-sm text-muted-foreground">Feeds imports, sales, stock counts and operation routing.</p>
@@ -664,12 +666,12 @@ export function SettingsControlConsole() {
                       <TableCell>{outlet.outletType}</TableCell>
                       <TableCell>{outlet.active ? "Yes" : "No"}</TableCell>
                       <TableCell>
-                        <div className="flex justify-end gap-2">
+                        <RecordActions className="flex justify-end gap-2">
                           <Button onClick={() => editOutlet(outlet)} size="sm" type="button" variant="outline">Edit</Button>
                           <Button className="text-destructive" onClick={() => void deleteOutlet(outlet.id)} size="sm" type="button" variant="outline">
                             <RiDeleteBinLine className="size-4" />
                           </Button>
-                        </div>
+                        </RecordActions>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -679,7 +681,7 @@ export function SettingsControlConsole() {
           </div>
 
           <div className="grid gap-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="record-section-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 id="product-categories" className="scroll-mt-20 font-semibold">Product Categories</h3>
                 <p className="text-sm text-muted-foreground">Used by products, production, reporting and import mapping.</p>
@@ -738,12 +740,12 @@ export function SettingsControlConsole() {
                       <TableCell className="font-medium">{category.name}</TableCell>
                       <TableCell>{category.reportingGroup}</TableCell>
                       <TableCell>
-                        <div className="flex justify-end gap-2">
+                        <RecordActions className="flex justify-end gap-2">
                           <Button onClick={() => editCategory(category)} size="sm" type="button" variant="outline">Edit</Button>
                           <Button className="text-destructive" onClick={() => void deleteCategory(category.id)} size="sm" type="button" variant="outline">
                             <RiDeleteBinLine className="size-4" />
                           </Button>
-                        </div>
+                        </RecordActions>
                       </TableCell>
                     </TableRow>
                   ))}

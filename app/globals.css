@@ -220,3 +220,67 @@
   .dashboard-metrics > div > p { font-size: .75rem; line-height: 1.125rem; }
   .mobile-record-value .whitespace-pre-line { white-space: pre-line !important; }
 }
+
+/* Phone records share the expense card's hierarchy and compact toolbar. */
+@media (max-width: 767px) {
+  [data-slot="table-container"] [data-mobile-record="true"] {
+    gap: .75rem; padding: .75rem; background: var(--background);
+    box-shadow: 0 1px 2px rgb(0 0 0 / .04);
+  }
+  [data-slot="table-container"] [data-mobile-record="true"] > [data-slot="table-cell"] { order: 40; }
+  [data-slot="table-container"] [data-mobile-record="true"] > [data-mobile-kind="title"] { order: 10; grid-column: 1 / -1; font-size: .875rem; font-weight: 600; }
+  [data-slot="table-container"] [data-mobile-kind="title"] .mobile-record-label,
+  [data-slot="table-container"] [data-mobile-kind="actions"] .mobile-record-label { display: none; }
+  [data-slot="table-container"] [data-mobile-kind="title"] .text-xs { margin-top: .25rem; font-weight: 400; }
+  [data-slot="table-container"] [data-mobile-kind="title"] .mobile-record-value > .flex { flex-wrap: nowrap; }
+  [data-slot="table-container"] [data-mobile-record="true"] > [data-mobile-kind="amount"] { order: 20; grid-column: 1 / -1; }
+  [data-slot="table-container"] [data-mobile-kind="amount"] .mobile-record-value { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: normal; }
+  [data-slot="table-container"] [data-mobile-record="true"] > [data-mobile-kind="status"] { order: 30; grid-column: 1 / -1; }
+  [data-slot="table-container"] [data-mobile-kind="status"]:has([data-slot="badge"]) .mobile-record-label { display: none; }
+  [data-slot="table-container"] [data-mobile-record="true"] > [data-mobile-kind="actions"] { order: 60; grid-column: 1 / -1; border-top: 1px solid var(--border); padding-top: .75rem; }
+  [data-slot="table-container"] [data-mobile-kind="actions"] .mobile-record-value > .record-actions { justify-content: flex-end; }
+  [data-slot="table-container"] [data-mobile-kind="actions"] :is(button, a) { min-height: 44px; min-width: 44px; }
+  [data-slot="table-container"] [data-mobile-label="Storage Path"] { grid-column: 1 / -1; }
+  .record-toolbar { position: relative; gap: .75rem; }
+  .record-toolbar > div:has(> h3) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .record-controls { display: flex; flex-direction: column; align-items: stretch; width: 100%; min-width: 0; }
+  .record-create-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .record-create-actions > button { min-height: 44px; }
+  .record-filters { display: flex; flex-wrap: nowrap; gap: .5rem; min-width: 0; max-width: 100%; overflow-x: auto; padding-bottom: .25rem; scrollbar-width: thin; }
+  .record-filters > * { flex: 0 0 auto; width: 140px; min-height: 44px; }
+  .record-filters > input { order: -1; width: 160px; }
+  .record-filters > button { width: auto; }
+  .record-filters > input:only-child { flex: 1 0 0; width: 100%; }
+}
+
+@media (max-width: 767px) {
+  .record-toolbar, .record-list { min-width: 0; max-width: 100%; }
+  [data-mobile-record="true"], article[aria-label^="Invoice "] { position: relative; }
+  [data-mobile-record="true"]:has(.record-actions > [aria-haspopup="menu"]) [data-mobile-kind="title"],
+  article[aria-label^="Invoice "]:has(.record-actions > [aria-haspopup="menu"]) > div:first-child { padding-right: 3rem; }
+  .record-actions > [aria-haspopup="menu"] { position: absolute; top: .5rem; right: .5rem; border-color: transparent; background: transparent; }
+  [data-mobile-tone="positive"] [data-slot="badge"] { background: var(--color-emerald-50); color: var(--color-emerald-800); border-color: var(--color-emerald-200); }
+  [data-mobile-tone="pending"] [data-slot="badge"] { background: var(--color-amber-50); color: var(--color-amber-800); border-color: var(--color-amber-200); }
+  [data-mobile-tone="negative"] [data-slot="badge"] { background: var(--color-red-50); color: var(--color-red-800); border-color: var(--color-red-200); }
+}
+
+@media (max-width: 767px) {
+  [data-slot="table-cell"]:has(.mobile-record-value > details) > .mobile-record-label { display: none; }
+  .record-section-toolbar { flex-direction: row; align-items: center; justify-content: space-between; }
+  .record-section-toolbar p { display: none; }
+  .record-section-toolbar > button { min-height: 44px; }
+}
+
+.record-toolbar, .record-list, .record-controls, .record-filters { min-width: 0; max-width: 100%; }
+.record-toolbar, .record-controls { flex-wrap: wrap; }
+@media (min-width: 768px) {
+  .record-filters { flex-wrap: wrap; }
+  .record-filters > * { max-width: 100%; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .record-filters { display: flex; }
+}
+@media (max-width: 767px) {
+  [data-mobile-kind="actions"] .record-actions { justify-content: flex-end; }
+  [data-mobile-kind="actions"] .mobile-record-value > .record-footer { justify-content: space-between; }
+}

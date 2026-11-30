@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiArchiveLine,
@@ -518,23 +520,27 @@ export function WikiControlConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 id="wiki-records" className="scroll-mt-20 font-semibold">Wiki records list</h3>
             <p className="text-sm text-muted-foreground">Every row can be edited, published, approved, archived or deleted from the GUI.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreateWikiRecord} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateWikiRecord} type="button">
               <RiBookOpenLine className="size-4" />
               Create wiki record
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search wiki"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search wiki"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -569,13 +575,13 @@ export function WikiControlConsole() {
                     <p className="text-xs text-muted-foreground">{record.ownerRole}</p>
                   </TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       <Button onClick={() => editWikiRecord(record)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button onClick={() => updateWikiRecord(record, { status: "published" }, "Wiki record published locally.")} size="sm" type="button" variant="outline">Publish</Button>
                       <Button onClick={() => updateWikiRecord(record, { status: "approved" }, "Wiki record approved locally.")} size="sm" type="button" variant="outline">Approve</Button>
                       <Button onClick={() => updateWikiRecord(record, { status: "archived" }, "Wiki record archived locally.")} size="sm" type="button" variant="outline">Archive</Button>
                       <Button className="text-destructive" onClick={() => void deleteWikiRecord(record)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

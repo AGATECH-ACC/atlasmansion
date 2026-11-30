@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import Link from "next/link";
 import { InvoicePdfPreview } from "@/components/onesystem/invoice-pdf-preview";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -55,7 +57,6 @@ export function InvoiceConsole() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [paidTarget, setPaidTarget] = useState<Invoice | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -207,13 +208,12 @@ export function InvoiceConsole() {
     finally { setBusy(false); }
   }
 
-  function invoiceActions(invoice: Invoice, mobile = false) {
-    const touchClass = mobile ? "min-h-11 w-full" : "";
+  function invoiceActions(invoice: Invoice) {
     return <>
-      <Button className={touchClass} variant="outline" size="sm" disabled={busy} onClick={() => void showPdf(invoice)}>View PDF</Button>
-      {canEditInvoice(invoice) ? <><Button className={touchClass} variant="outline" size="sm" disabled={busy} onClick={() => openEdit(invoice)}>Edit</Button><Button className={touchClass} size="sm" disabled={busy} onClick={() => void changeStatus(invoice, "issue")}>Issue</Button></> : null}
-      {["Issued", "Overdue"].includes(invoiceStatus(invoice)) ? <Button className={touchClass} size="sm" disabled={busy} onClick={() => { setError(""); setPaidTarget(invoice); }}>Mark paid</Button> : null}
-      {!["Voided", "Paid"].includes(invoiceStatus(invoice)) ? <Button className={touchClass} variant="ghost" size="sm" disabled={busy} onClick={() => { setError(""); setVoidTarget(invoice); }}>Void</Button> : null}
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void showPdf(invoice)}>View PDF</Button>
+      {canEditInvoice(invoice) ? <><Button variant="outline" size="sm" disabled={busy} onClick={() => openEdit(invoice)}>Edit</Button><Button size="sm" disabled={busy} onClick={() => void changeStatus(invoice, "issue")}>Issue</Button></> : null}
+      {["Issued", "Overdue"].includes(invoiceStatus(invoice)) ? <Button size="sm" disabled={busy} onClick={() => { setError(""); setPaidTarget(invoice); }}>Mark paid</Button> : null}
+      {!["Voided", "Paid"].includes(invoiceStatus(invoice)) ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setError(""); setVoidTarget(invoice); }}>Void</Button> : null}
     </>;
   }
   const paidLabel = (invoice: Invoice) => invoice.paid_at ? new Intl.DateTimeFormat("en-MY", { dateStyle: "medium", timeZone: "Asia/Kuala_Lumpur" }).format(new Date(invoice.paid_at)) : "";
@@ -222,18 +222,17 @@ export function InvoiceConsole() {
 
   return (
     <Card className="rounded-[1.75rem]" data-testid="invoice-console">
-      <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div><CardTitle>Customer invoices</CardTitle><CardDescription className="mt-2">Prepare a draft, review its PDF, then issue it when ready.</CardDescription></div>
-        <Button className="min-h-11" disabled={loading || busy} onClick={openCreate}><RiAddLine className="size-4" />Create invoice</Button>
+      <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <div className="hidden md:block"><CardTitle>Customer invoices</CardTitle><CardDescription className="mt-2">Prepare a draft, review its PDF, then issue it when ready.</CardDescription></div>
+        <Button className="ml-auto min-h-11 shrink-0" disabled={loading || busy} onClick={openCreate}><RiAddLine className="size-4" />Create invoice</Button>
       </CardHeader>
       <CardContent className="grid gap-5">
         <div className="mobile-metrics grid gap-3 sm:grid-cols-3">
           {[{ title: "Draft invoices", value: totals.draftCount }, { title: "Outstanding", value: invoiceMoney(totals.outstanding) }, { title: "Paid invoices", value: invoiceMoney(totals.paid) }].map(metric => <div key={metric.title} className="rounded-2xl bg-muted/40 p-4"><p className="text-sm text-muted-foreground">{metric.title}</p><p className="mt-1 text-2xl font-semibold">{metric.value}</p></div>)}
         </div>
         {!formOpen && !preview && !paidTarget && !voidTarget ? feedback : null}
-        <Input aria-label="Search invoices" placeholder="Search invoice or customer" value={search} onChange={event => setSearch(event.target.value)} className="min-h-11" />
-        <Button className="min-h-11 sm:hidden" variant="outline" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(value => !value)}>{filtersOpen ? "Hide filters" : "Show filters"}</Button>
-        <div className={`${filtersOpen ? "flex" : "hidden"} flex-wrap gap-3 sm:flex`}>
+        <div className="record-filters flex flex-wrap gap-3" role="group" aria-label="Invoice filters; scroll horizontally for more filters on phone">
+          <Input aria-label="Search invoices" placeholder="Search invoice or customer" value={search} onChange={event => setSearch(event.target.value)} className="min-h-11 md:w-full" />
           <select aria-label="Filter invoice customer" className={`${selectClass} sm:w-64`} value={customerFilter} onChange={event => setCustomerFilter(event.target.value)}><option value="all">All customers</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select>
           <select aria-label="Filter invoice company" className={`${selectClass} sm:w-36`} value={companyFilter} onChange={event => setCompanyFilter(event.target.value)}><option value="all">All companies</option><option value="bakery">Atlas</option><option value="cafe">Atlantis</option></select>
           <select aria-label="Invoice status" className={`${selectClass} sm:w-40`} value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{["Draft", "Issued", "Overdue", "Paid", "Voided", "Pending", "Rejected"].map(status => <option key={status}>{status}</option>)}</select>
@@ -242,13 +241,13 @@ export function InvoiceConsole() {
         </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">{loading ? "Loading invoice records..." : `Showing ${filtered.length} of ${invoices.length} invoices`}</p>
         <div className="grid gap-3 md:hidden" aria-label="Invoice cards">
-          {filtered.map(invoice => <article key={invoice.id} aria-label={`Invoice ${invoice.invoice_ref}`} className="grid min-w-0 gap-3 rounded-2xl border bg-background p-4">
-            <div className="flex items-start justify-between gap-2"><h3 className="min-w-0 break-words font-semibold">{invoice.invoice_ref}</h3><InvoiceStatusBadge invoice={invoice} /></div>
-            <p className="break-words text-sm">{customerName(invoice)}</p>
+          {filtered.map(invoice => <article key={invoice.id} aria-label={`Invoice ${invoice.invoice_ref}`} className="grid min-w-0 gap-3 rounded-2xl border bg-background p-3 shadow-sm">
+            <div><h3 className="min-w-0 break-words text-sm font-semibold">{customerName(invoice)}</h3><p className="mt-1 text-xs text-muted-foreground">{invoice.invoice_ref}</p></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xl font-semibold tabular-nums">{invoiceMoney(Number(invoice.amount))}</p><InvoiceStatusBadge invoice={invoice} /></div>
             <p className="text-xs text-muted-foreground">Date {invoice.invoice_date}<br />Due {invoice.due_date || "not set"}</p>
-            <dl className="grid grid-cols-2 gap-3 rounded-xl bg-muted/30 p-3 text-sm"><div><dt className="text-xs text-muted-foreground">Total</dt><dd className="mt-1 font-semibold">{invoiceMoney(Number(invoice.amount))}</dd></div><div><dt className="text-xs text-muted-foreground">Balance due</dt><dd className="mt-1 font-semibold">{invoiceMoney(invoiceBalance(invoice))}</dd></div></dl>
+            <p className="text-sm text-muted-foreground">Balance due <span className="font-medium text-foreground tabular-nums">{invoiceMoney(invoiceBalance(invoice))}</span></p>
             {invoice.paid_at ? <p className="text-xs text-muted-foreground">Paid on {paidLabel(invoice)}</p> : null}
-            <div className="grid grid-cols-2 gap-2">{invoiceActions(invoice, true)}</div>
+            <div className="border-t pt-3"><RecordActions label={`More actions for ${invoice.invoice_ref}`}>{invoiceActions(invoice)}</RecordActions></div>
           </article>)}
           {!filtered.length ? <p className="rounded-xl border p-5 text-sm text-muted-foreground">{loading ? "Loading invoices..." : "No invoices match these filters."}</p> : null}
         </div>

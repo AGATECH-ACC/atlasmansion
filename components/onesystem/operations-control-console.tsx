@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useState } from "react";
 import {
   RiAddLine,
@@ -678,27 +680,31 @@ export function OperationsControlConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 id="production-board" className="scroll-mt-20 font-semibold">Daily production board</h3>
             <p className="text-sm text-muted-foreground">Every row can be edited, transferred, reviewed or removed.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreateProduction} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateProduction} type="button">
               <RiAddLine className="size-4" />
               Add production
             </Button>
-            <Input
+<Button className="gap-2" onClick={() => void reviewDay()} type="button" variant="outline">
+              <RiCheckboxCircleLine className="size-4" />
+              Review day
+            </Button>
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search production"
               className="h-9 sm:w-64"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search production"
               value={query}
             />
-            <Button className="gap-2" onClick={() => void reviewDay()} type="button" variant="outline">
-              <RiCheckboxCircleLine className="size-4" />
-              Review day
-            </Button>
+            </div>
           </div>
         </div>
 
@@ -730,7 +736,7 @@ export function OperationsControlConsole() {
                   <TableCell>{row.wastage}</TableCell>
                   <TableCell><Badge className={statusClass(row)} variant="secondary">{operationStatus(row)}</Badge></TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       <Button onClick={() => editRow(row)} size="sm" type="button" variant="outline">
                         <RiEditLine className="size-4" />
                         Edit
@@ -742,7 +748,7 @@ export function OperationsControlConsole() {
                       <Button className="text-destructive" onClick={() => void deleteRow(row)} size="sm" type="button" variant="outline">
                         <RiDeleteBinLine className="size-4" />
                       </Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

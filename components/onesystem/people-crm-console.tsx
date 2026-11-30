@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import Link from "next/link";
 import { Textarea } from "@/components/ui/textarea";
 import { invoiceMoney, loadInvoiceSummaries, summarizeInvoices, type InvoiceSummaryRow } from "@/lib/onesystem/invoices";
@@ -421,23 +423,27 @@ export function PeopleCrmConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="font-semibold">People listing</h3>
             <p className="text-sm text-muted-foreground">Catering jobs can only be created from one of these CRM records.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreatePerson} type="button">
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreatePerson} type="button">
               <RiAddLine className="size-4" />
               Create person
             </Button>
-            <Input
+            </div>
+            <div className="record-filters flex gap-2">
+              <Input
               aria-label="Search people CRM"
               className="h-9 sm:w-72"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search people"
               value={query}
             />
+            </div>
           </div>
         </div>
 
@@ -473,11 +479,11 @@ export function PeopleCrmConsole() {
                   <TableCell>{invoiceError ? "Unavailable" : invoiceMoney(invoiceTotalsByCustomer.get(person.remoteId ?? person.id)?.outstanding ?? 0)}</TableCell>
                   <TableCell>{recordStatusLabel(person)}</TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       {person.remoteId ? <Button asChild size="sm" variant="outline"><Link href={`/finance/invoices?customer=${person.remoteId}`}>Invoices</Link></Button> : null}
                 <Button onClick={() => editPerson(person)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button className="text-destructive" onClick={() => void deletePerson(person)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}

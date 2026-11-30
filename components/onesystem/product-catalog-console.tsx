@@ -1,5 +1,7 @@
 "use client";
 
+import { RecordActions } from "@/components/ui/record-actions";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RiAddLine, RiDeleteBinLine, RiEditLine, RiSave3Line, RiUploadCloud2Line } from "@remixicon/react";
 
@@ -593,18 +595,22 @@ export function ProductCatalogConsole() {
           </section>
         </FormDialog>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="record-toolbar flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h3 className="font-semibold">POS products</h3>
             <p className="text-sm text-muted-foreground">Seeded from the uploaded menu, addon and localization workbooks.</p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="gap-2" onClick={openCreateProduct} type="button"><RiAddLine className="size-4" /> Add product</Button>
-            <NativeSelect label="Product category filter" onChange={setCategoryFilter} value={categoryFilter}>
+          <div className="record-controls flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="record-create-actions flex items-center justify-end gap-2">
+              <Button className="gap-2" onClick={openCreateProduct} type="button"><RiAddLine className="size-4" /> Add product</Button>
+            </div>
+            <div className="record-filters flex gap-2">
+              <NativeSelect label="Product category filter" onChange={setCategoryFilter} value={categoryFilter}>
               <option value="All">All categories</option>
               {categories.map((category) => <option key={category} value={category}>{category}</option>)}
             </NativeSelect>
-            <Input aria-label="Search product catalog" className="h-9 sm:w-72" onChange={(event) => setQuery(event.target.value)} placeholder="Search products" value={query} />
+              <Input aria-label="Search product catalog" className="h-9 sm:w-72" onChange={(event) => setQuery(event.target.value)} placeholder="Search products" value={query} />
+            </div>
           </div>
         </div>
 
@@ -648,10 +654,10 @@ export function ProductCatalogConsole() {
                   <TableCell>{product.variants.length ? `${product.variants.length} variants` : "Base item"}</TableCell>
                   <TableCell><Badge variant="secondary">{product.active ? "Active" : "Inactive"}</Badge></TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <RecordActions className="flex justify-end gap-2">
                       <Button onClick={() => editProduct(product)} size="sm" type="button" variant="outline"><RiEditLine className="size-4" /> Edit</Button>
                       <Button className="text-destructive" onClick={() => void deleteProduct(product)} size="sm" type="button" variant="outline"><RiDeleteBinLine className="size-4" /></Button>
-                    </div>
+                    </RecordActions>
                   </TableCell>
                 </TableRow>
               ))}
