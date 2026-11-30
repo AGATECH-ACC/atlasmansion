@@ -175,7 +175,10 @@
   [data-slot="sidebar"] :is(summary, a) { min-height: 44px; }
   .mobile-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
   .mobile-metrics > * { min-width: 0; overflow-wrap: anywhere; }
-  .mobile-metrics :is(.text-3xl, .text-2xl) { font-size: 1.125rem; line-height: 1.5rem; }
+  .mobile-metrics > [data-slot="card"] { --card-spacing: .75rem; }
+  .mobile-metrics > .p-4 { padding: .75rem; }
+  .mobile-metrics :is(.text-3xl, .text-2xl, .text-xl, .text-lg) { font-size: clamp(.875rem, 4.4vw, 1.125rem); line-height: 1.5rem; font-variant-numeric: tabular-nums; }
+  .mobile-metrics :is(.text-sm, [data-slot="card-description"]) { font-size: .75rem; line-height: 1.125rem; }
 }
 
 @media (max-width: 767px) {

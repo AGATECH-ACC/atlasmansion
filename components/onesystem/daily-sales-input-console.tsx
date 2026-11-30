@@ -1146,7 +1146,7 @@ export function DailySalesInputConsole() {
                 </Badge>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-5">
+              <div className="mobile-metrics grid gap-3 sm:grid-cols-5">
                 <div className="rounded-2xl border bg-muted/20 p-3">
                   <p className="text-xs text-muted-foreground">Report date</p>
                   <p className="text-lg font-semibold">{productSalesSummary.businessDate}</p>
@@ -1260,7 +1260,7 @@ export function DailySalesInputConsole() {
           ) : null}
 
           {!productSalesSummary ? (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="mobile-metrics grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border bg-background p-3">
                 <p className="text-xs text-muted-foreground">Rows</p>
                 <p className="text-2xl font-semibold">{previewRows.length}</p>
@@ -1313,7 +1313,7 @@ export function DailySalesInputConsole() {
                 </div>
                 <Badge className="w-fit" variant="secondary">{selectedDailyRow.status}</Badge>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mobile-metrics grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-2xl border bg-background p-3">
                   <p className="text-xs text-muted-foreground">Daily total</p>
                   <p className="text-xl font-semibold">{money(selectedDailyRow.totalSales)}</p>
@@ -1335,7 +1335,7 @@ export function DailySalesInputConsole() {
 
             <section className="grid gap-3 rounded-2xl border bg-background p-4">
               <h3 className="font-semibold">Payment Breakdown</h3>
-              <div className="grid gap-2 sm:grid-cols-5">
+              <div className="mobile-metrics grid gap-2 sm:grid-cols-5">
                 <div className="rounded-2xl bg-muted/40 p-3">
                   <p className="text-xs text-muted-foreground">Cash</p>
                   <p className="font-semibold">{money(selectedDailyRow.cash)}</p>
@@ -1464,9 +1464,9 @@ export function DailySalesInputConsole() {
                 </NativeSelect>
               </div>
             </div>
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="mobile-metrics grid gap-3 md:grid-cols-3">
               <MetricCard detail={`${periodRows.length} records in ${periodLabel}`} label="Atlantis Daily Sales" value={money(periodRevenue)} />
-              <Card className="rounded-[1.75rem]" data-testid="monthly-sales-line-chart">
+              <Card className="order-last col-span-2 rounded-[1.75rem] md:order-none md:col-span-1" data-testid="monthly-sales-line-chart">
                 <CardHeader className="gap-1 pb-0">
                   <CardDescription>Monthly sales trend</CardDescription>
                   <CardTitle className="text-lg font-semibold">{chartMonth ? monthLabel(chartMonth) : "No month selected"}</CardTitle>

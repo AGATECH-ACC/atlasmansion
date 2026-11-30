@@ -1279,7 +1279,7 @@ export function ExpenseControlConsole() {
 
   return (
     <div className="grid gap-6">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="mobile-metrics grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard detail={`${filteredExpenses.length} expense records in the table`} label="Captured Expenses" value={money(filteredExpenseSummary.capturedTotal)} />
         <MetricCard detail="Approved records in the table" label="P&L Expenses" tone="warn" value={money(filteredExpenseSummary.approvedTotal)} />
         <MetricCard detail="Draft or unapproved records in the table" label="Pending Approval" tone="warn" value={money(filteredExpenseSummary.pendingTotal)} />

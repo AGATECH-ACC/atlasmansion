@@ -227,7 +227,7 @@ export function InvoiceConsole() {
         <Button className="min-h-11" disabled={loading || busy} onClick={openCreate}><RiAddLine className="size-4" />Create invoice</Button>
       </CardHeader>
       <CardContent className="grid gap-5">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="mobile-metrics grid gap-3 sm:grid-cols-3">
           {[{ title: "Draft invoices", value: totals.draftCount }, { title: "Outstanding", value: invoiceMoney(totals.outstanding) }, { title: "Paid invoices", value: invoiceMoney(totals.paid) }].map(metric => <div key={metric.title} className="rounded-2xl bg-muted/40 p-4"><p className="text-sm text-muted-foreground">{metric.title}</p><p className="mt-1 text-2xl font-semibold">{metric.value}</p></div>)}
         </div>
         {!formOpen && !preview && !paidTarget && !voidTarget ? feedback : null}

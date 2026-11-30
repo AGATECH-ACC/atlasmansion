@@ -510,7 +510,7 @@ export function FinanceReportConsole({
               <p className="mt-1">No reportable transactions in this period.</p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mobile-metrics grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[
               ["Revenue", report.revenue],
               ["Cost of sales", report.cogs],
@@ -522,8 +522,8 @@ export function FinanceReportConsole({
                 key={label}
               >
                 <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-2 break-words text-lg font-semibold tabular-nums sm:text-xl">
-                  {money(Number(value))}
+                <p className="mt-2 text-lg font-semibold tabular-nums [overflow-wrap:normal] sm:text-xl">
+                  {money(Number(value)).replace(/\u00a0/g, " ")}
                 </p>
               </div>
             ))}

@@ -1346,7 +1346,7 @@ export function SalesPipelineConsole({ mode = "sales", testId = "sales-pipeline-
               />
             </label>
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="mobile-metrics grid gap-3 md:grid-cols-3">
               <div className="rounded-2xl border bg-muted/20 p-4">
                 <p className="text-sm text-muted-foreground">Event Sales Total</p>
                 <p className="mt-1 text-2xl font-semibold">{money(activeEventTotal)}</p>

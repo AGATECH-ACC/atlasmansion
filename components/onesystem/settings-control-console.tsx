@@ -753,7 +753,7 @@ export function SettingsControlConsole() {
           </div>
         </section>
 
-        <section className="grid gap-3 rounded-2xl bg-muted/50 p-4 md:grid-cols-3">
+        <section className="mobile-metrics grid gap-3 rounded-2xl bg-muted/50 p-4 md:grid-cols-3">
           <div>
             <p className="text-sm text-muted-foreground">Large Expense Approval</p>
             <p className="text-2xl font-semibold">RM {approvalRules.largeExpenseThreshold}</p>

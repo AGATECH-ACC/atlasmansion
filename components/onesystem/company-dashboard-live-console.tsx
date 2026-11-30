@@ -753,7 +753,7 @@ export function CompanyDashboardLiveConsole() {
           })}
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="mobile-metrics grid gap-3 md:grid-cols-3">
           {operatingChecks.map((item) => (
             <div className="rounded-2xl border bg-background px-4 py-3" key={item.label}>
               <p className="text-xs font-medium uppercase text-muted-foreground">{item.label}</p>
