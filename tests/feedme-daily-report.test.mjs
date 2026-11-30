@@ -45,3 +45,17 @@ test('wrong upload type and multi-day product summaries are rejected',async()=>{
  await assert.rejects(parseFeedMeDailyWorkbook(asFile(product)),/Product Sales upload/);
  const parsed=await parseFeedMeProductSalesWorkbook(asFile(product),[]);assert.equal(parsed.totalSales,10);assert.equal(parsed.productRows.length,1);assert.equal('dailyRow' in parsed,false);
 });
+test('one daily record requires matching product and daily reports',()=>{
+ const {checkFeedMeReportPair}=load('feedme-report-pair');
+ const daily=parseFeedMeDailyRows(fixture());
+ const product={merchant:'Atlantis Bakehouse',businessDate:'2026-10-01',totalSales:1043.7,totalMatches:true,productRows:[{}],unmatchedProducts:[]};
+ assert.match(checkFeedMeReportPair(null,daily),/both/);
+ assert.match(checkFeedMeReportPair(product,null),/both/);
+ assert.equal(checkFeedMeReportPair(product,daily),null);
+ assert.match(checkFeedMeReportPair({...product,businessDate:'2026-10-02'},daily),/same business date/);
+ assert.match(checkFeedMeReportPair({...product,totalSales:1043.71},daily),/totals must match/);
+ assert.match(checkFeedMeReportPair({...product,merchant:'Another merchant'},daily),/same merchant/);
+ assert.match(checkFeedMeReportPair({...product,totalMatches:false},daily),/totals must match/);
+ assert.match(checkFeedMeReportPair({...product,unmatchedProducts:[{}]},daily),/Product Catalog/);
+ assert.match(checkFeedMeReportPair(product,{...daily,end:'2026-10-02'}),/one business day/);
+});

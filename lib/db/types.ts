@@ -739,7 +739,7 @@ type AtlasSchema = {
     company_finance_lines: View<CompanyFinanceLine>;
     company_pnl_monthly: View<CompanyPnlMonthly>;
   };
-  Functions: { import_feedme_report: { Args: { p_kind: string; p_file_name: string; p_file_sha256: string; p_merchant: string; p_rows: Json }; Returns: Json }; finance_report: { Args: { p_start: string; p_end: string }; Returns: Json } };
+  Functions: { import_feedme_daily_pair: { Args: { p_product: Json; p_daily: Json }; Returns: Json }; finance_report: { Args: { p_start: string; p_end: string }; Returns: Json } };
   Enums: {
     app_role: AppRole;
     approval_status: ApprovalStatus;

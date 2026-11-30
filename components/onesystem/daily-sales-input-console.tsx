@@ -61,6 +61,7 @@ import type {
   Product,
   ProductCategory
 } from "@/lib/db/types";
+import { checkFeedMeReportPair } from "@/lib/onesystem/feedme-report-pair";
 import { parseFeedMeProductSalesWorkbook, type ProductSalesLine, type ProductSalesReportSummary } from "@/lib/onesystem/feedme-product-report";
 
 type DailySalesRow = {
@@ -241,15 +242,15 @@ export function DailySalesInputConsole() {
   const [trendInterval, setTrendInterval] = useState<SalesTrendInterval>("day");
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [uploadComplete, setUploadComplete] = useState<SimpleImportBatch | null>(null);
-  const [reportKind, setReportKind] = useState<"product" | "daily">("product");
   const [dailyReport, setDailyReport] = useState<FeedMeDailyReport | null>(null);
-  const [fileChecksum, setFileChecksum] = useState("");
+  const [fileChecksums, setFileChecksums] = useState({ product: "", daily: "" });
+  const [reportErrors, setReportErrors] = useState({ product: "", daily: "" });
   const [importBusy, setImportBusy] = useState(false);
   const [productSalesSummary, setProductSalesSummary] = useState<ProductSalesReportSummary | null>(null);
   const [productCatalog, setProductCatalog] = useState<ProductCatalogItem[]>([]);
-  const [fileName, setFileName] = useState("feedme-upload.xlsx");
+  const [fileNames, setFileNames] = useState({ product: "", daily: "" });
   const [fileInputKey, setFileInputKey] = useState(0);
-  const [importStatus, setImportStatus] = useState("Upload a FeedMe XLSX product sales report.");
+  const [importStatus, setImportStatus] = useState("Select both reports for the same business day.");
   const [syncStatus, setSyncStatus] = useState(hasBrowserSupabaseEnv() ? "Loading daily sales" : "Live data connection required");
   const [selectedDailyRow, setSelectedDailyRow] = useState<DailySalesRow | null>(null);
   const [selectedImportBatch, setSelectedImportBatch] = useState<SimpleImportBatch | null>(null);
@@ -325,36 +326,33 @@ export function DailySalesInputConsole() {
   const productRowsMatched = productSalesSummary
     ? productSalesSummary.productRows.length - productSalesSummary.unmatchedProducts.length
     : 0;
-  const previewDays = dailyReport?.rows.map(row => ({ date: row.date, total: row.total_sales }))
-    ?? (productSalesSummary ? [{ date: productSalesSummary.businessDate, total: productSalesSummary.totalSales }] : []);
-  const importChecks = previewDays.map(day => {
-    const existing = rows.find(row => row.date === day.date && row.outletName === ATLANTIS_OUTLET_NAME);
-    const duplicate = existing?.reports.some(report => report.report_kind === reportKind);
-    const mismatch = existing && Math.round(existing.totalSales * 100) !== Math.round(day.total * 100);
-    return { date: day.date, blocked: Boolean(duplicate || mismatch), message: duplicate
-      ? `${day.date}: ${reportKind === "daily" ? "Daily Sales" : "Product Sales"} report already uploaded.`
-      : mismatch ? `${day.date}: existing total ${displayMoney(existing.totalSales)} differs from ${displayMoney(day.total)}. Reconcile before uploading.`
-      : existing ? `${day.date}: link to existing daily record. Sales total and approval stay unchanged.`
-      : `${day.date}: create one daily record pending review.` };
-  });
-  const canStageImport = !importBusy && Boolean(fileChecksum) && !importChecks.some(check => check.blocked) && (reportKind === "daily"
-    ? Boolean(dailyReport?.rows.length)
-    : Boolean(productSalesSummary?.productRows.length && !productSalesSummary.unmatchedProducts.length && productSalesSummary.totalMatches));
+  const pairError = checkFeedMeReportPair(productSalesSummary, dailyReport);
+  const existingDay = productSalesSummary ? rows.find(row => row.date === productSalesSummary.businessDate && row.outletName === ATLANTIS_OUTLET_NAME) : undefined;
+  const alreadyComplete = existingDay?.reports.some(report => report.report_kind === "product") && existingDay?.reports.some(report => report.report_kind === "daily");
+  const existingTotalMismatch = existingDay && productSalesSummary && Math.round(existingDay.totalSales * 100) !== Math.round(productSalesSummary.totalSales * 100);
+  const importChecks = productSalesSummary || dailyReport ? [{
+    date: productSalesSummary?.businessDate ?? dailyReport?.start ?? "",
+    blocked: Boolean(pairError || alreadyComplete || existingTotalMismatch),
+    message: pairError ?? (alreadyComplete ? "Both reports are already saved for this date. No duplicate record will be created."
+      : existingTotalMismatch ? "The existing daily total differs from the uploaded reports. Reconcile before uploading."
+      : existingDay ? "Complete the existing day with both reports. Sales total and approval stay unchanged."
+      : "Both reports match. Ready to create one daily sales record.")
+  }] : [];
+  const canStageImport = !importBusy && Boolean(fileChecksums.product && fileChecksums.daily) && !pairError && !alreadyComplete && !existingTotalMismatch;
 
   function resetImportDialogState() {
     setDailyReport(null);
-    setFileChecksum("");
+    setFileChecksums({ product: "", daily: "" });
+    setFileNames({ product: "", daily: "" });
+    setReportErrors({ product: "", daily: "" });
     setUploadComplete(null);
     setProductSalesSummary(null);
-    setFileName("feedme-upload.xlsx");
-    setImportStatus("Upload a FeedMe XLSX product sales report.");
-    setFileInputKey((current) => current + 1);
+    setImportStatus("Select both reports for the same business day.");
+    setFileInputKey(current => current + 1);
   }
 
-  function openImportDialog(kind: "product" | "daily") {
+  function openImportDialog() {
     resetImportDialogState();
-    setReportKind(kind);
-    setImportStatus(`Upload a FeedMe ${kind === "daily" ? "Daily Sales" : "Product Sales"} XLSX report.`);
     setImportDialogOpen(true);
   }
 
@@ -465,65 +463,58 @@ export function DailySalesInputConsole() {
     setDetailsStatus("");
   }
 
-  async function readReportFile(file: File | null) {
+  async function readReportFile(kind: "product" | "daily", file: File | null) {
     setUploadComplete(null);
-    setDailyReport(null);
-    setProductSalesSummary(null);
-    setFileChecksum("");
+    if (kind === "daily") setDailyReport(null); else setProductSalesSummary(null);
+    setFileChecksums(current => ({ ...current, [kind]: "" }));
+    setFileNames(current => ({ ...current, [kind]: file?.name ?? "" }));
+    setReportErrors(current => ({ ...current, [kind]: "" }));
+    setImportStatus("Select both reports for the same business day.");
     if (!file) return;
-    setFileName(file.name);
     setImportBusy(true);
-    setImportStatus("Reading and checking report...");
     try {
       if (!/\.(xlsx|xls)$/i.test(file.name)) throw new Error("Please upload a FeedMe XLSX or XLS file.");
-      if (file.size > 10 * 1024 * 1024) throw new Error("Report is too large. Export a smaller date range (maximum 10 MB).");
+      if (file.size > 10 * 1024 * 1024) throw new Error("Report is too large. Export a single day (maximum 10 MB).");
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       const checksum = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
-      if (reportKind === "daily") {
+      if (kind === "daily") {
         const report = await parseFeedMeDailyWorkbook(file);
-        if (report.merchant.toLowerCase() !== "atlantis bakehouse") throw new Error("This workspace accepts Atlantis Bakehouse reports. Check the merchant before uploading.");
+        if (report.merchant.toLowerCase() !== "atlantis bakehouse") throw new Error("This workspace accepts Atlantis Bakehouse reports.");
+        if (report.rows.length !== 1 || report.start !== report.end) throw new Error("Export Daily Sales for one business day to match the Product Sales report.");
         setDailyReport(report);
-        setImportStatus(`${report.rows.length} daily record${report.rows.length === 1 ? "" : "s"} checked. Payment methods match the nett total. The undated summary is not counted as a sale.`);
       } else {
         const summary = await parseFeedMeProductSalesWorkbook(file, productCatalog);
-        if (summary.merchant.toLowerCase() !== "atlantis bakehouse") throw new Error("This workspace accepts Atlantis Bakehouse reports. Check the merchant before uploading.");
+        if (summary.merchant.toLowerCase() !== "atlantis bakehouse") throw new Error("This workspace accepts Atlantis Bakehouse reports.");
         setProductSalesSummary(summary);
-        setImportStatus(summary.unmatchedProducts.length
-          ? "Fix unmatched products in Product Catalog before staging this FeedMe report."
-          : !summary.totalMatches ? "Fix the FeedMe workbook total mismatch before staging this report."
-          : `${summary.productRows.length} products matched. Upload Daily Sales separately to verify payment methods.`);
       }
-      setFileChecksum(checksum);
+      setFileChecksums(current => ({ ...current, [kind]: checksum }));
     } catch (error) {
-      setImportStatus(error instanceof Error ? error.message : "FeedMe report could not be read.");
+      setReportErrors(current => ({ ...current, [kind]: error instanceof Error ? error.message : "Report could not be read." }));
     } finally { setImportBusy(false); }
   }
 
   async function stageFeedMeImport() {
-    if (!canStageImport) return;
+    if (!canStageImport || !dailyReport || !productSalesSummary) return;
     const supabase = createBrowserSupabaseClient();
     const session = supabase ? await getSupabaseSession(supabase) : null;
-    if (!supabase || !session) { setImportStatus("Sign in to save this FeedMe import."); return; }
+    if (!supabase || !session) { setImportStatus("Sign in to save this daily sale."); return; }
     setImportBusy(true);
-    setImportStatus("Saving and linking source reports to daily records...");
+    setImportStatus("Checking both reports and saving one daily record...");
     try {
-      const sourceRows = reportKind === "daily" ? dailyReport!.rows : [{
-        date: productSalesSummary!.businessDate, total_sales: productSalesSummary!.totalSales,
-        product_lines: productSalesSummary!.productRows
-      }];
-      const { data, error } = await supabase.rpc("import_feedme_report", {
-        p_kind: reportKind, p_file_name: fileName, p_file_sha256: fileChecksum,
-        p_merchant: dailyReport?.merchant ?? productSalesSummary!.merchant,
-        p_rows: sourceRows as unknown as Json
+      const { data, error } = await supabase.rpc("import_feedme_daily_pair", {
+        p_product: { file_name: fileNames.product, file_sha256: fileChecksums.product, merchant: productSalesSummary.merchant,
+          rows: [{ date: productSalesSummary.businessDate, total_sales: productSalesSummary.totalSales, product_lines: productSalesSummary.productRows }] } as unknown as Json,
+        p_daily: { file_name: fileNames.daily, file_sha256: fileChecksums.daily, merchant: dailyReport.merchant, rows: dailyReport.rows } as unknown as Json
       });
       if (error) throw error;
       const result = data as { batch_id: string; total_rows: number; new_days: number; linked_days: number; created_at: string };
-      setUploadComplete({ id: result.batch_id, batchRef: result.batch_id, fileName,
-        totalRows: result.total_rows, acceptedRows: result.total_rows, rejectedRows: 0, createdAt: result.created_at,
-        message: `${result.linked_days} existing daily record${result.linked_days === 1 ? "" : "s"} linked; ${result.new_days} new daily record${result.new_days === 1 ? "" : "s"} pending review. Each day is counted once.` });
       await loadSalesRows();
+      setUploadComplete({ id: result.batch_id, batchRef: result.batch_id, fileName: `${fileNames.product} + ${fileNames.daily}`,
+        totalRows: result.total_rows, acceptedRows: result.total_rows, rejectedRows: 0, createdAt: result.created_at,
+        message: result.new_days ? `${productSalesSummary.businessDate}: one daily sales record created with both reports, pending review.`
+          : `${productSalesSummary.businessDate}: existing daily record completed with both reports. No extra sales added.` });
     } catch (error) {
-      setImportStatus(`FeedMe import not saved: ${(error as Error).message ?? "Unknown error"}`);
+      setImportStatus(`Daily sale not saved: ${(error as Error).message ?? "Unknown error"}`);
     } finally { setImportBusy(false); }
   }
 
@@ -655,11 +646,11 @@ export function DailySalesInputConsole() {
       <FormDialog
         badge="FeedMe"
         closeLabel="Close FeedMe import staging"
-        description={reportKind === "daily" ? "Upload daily totals and payment methods. Matching dates link to existing product reports without adding sales again." : "Upload product quantities and sales for one business day. Payment methods come from a separate Daily Sales report."}
+        description="Select both FeedMe reports for the same day. We check the date, merchant and totals, then save one daily sales record."
         onClose={closeImportDialog}
         open={importDialogOpen}
         testId="feedme-import-dialog"
-        title={reportKind === "daily" ? "Upload Daily Sales" : "Upload Product Sales"}
+        title="Upload daily sales"
         widthClassName="max-w-4xl"
       >
         <div className="grid gap-4">
@@ -688,18 +679,14 @@ export function DailySalesInputConsole() {
             </div>
           ) : (
           <>
-          <div className="rounded-2xl border bg-muted/20 p-4">
-            <div className="grid gap-3">
-              <Input
-                accept=".xlsx,.xls"
-                aria-label="Upload FeedMe report"
-                data-testid="feedme-report-file-input"
-                key={fileInputKey}
-                disabled={importBusy}
-                onChange={(event) => void readReportFile(event.target.files?.[0] ?? null)}
-                type="file"
-              />
-            </div>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            {(["product", "daily"] as const).map((kind, index) => <div className="grid min-w-0 content-start gap-2 rounded-2xl border bg-muted/20 p-4" key={kind}>
+              <label className="font-semibold" htmlFor={`feedme-${kind}-file`}>{index + 1}. {kind === "product" ? "Product Sales report" : "Daily Sales report"} <span className="text-xs font-normal text-muted-foreground">Required</span></label>
+              <p className="text-sm text-muted-foreground">{kind === "product" ? "Products sold, quantities and nett sales." : "Daily total and payment methods."}</p>
+              <Input accept=".xlsx,.xls" id={`feedme-${kind}-file`} aria-label={`Upload ${kind === "product" ? "Product Sales" : "Daily Sales"} report`} data-testid={`feedme-${kind}-file-input`} key={`${kind}-${fileInputKey}`} disabled={importBusy} onChange={event => void readReportFile(kind, event.target.files?.[0] ?? null)} type="file" required />
+              {fileNames[kind] ? <p className="break-all text-xs text-muted-foreground">{fileNames[kind]}</p> : null}
+              {reportErrors[kind] ? <p className="text-sm text-destructive" role="alert">{reportErrors[kind]}</p> : fileChecksums[kind] ? <p className="text-xs text-emerald-700">Report checked</p> : null}
+            </div>)}
           </div>
 
           {productSalesSummary ? (
@@ -775,7 +762,8 @@ export function DailySalesInputConsole() {
                 </div>
               )}
 
-              <div className="overflow-hidden rounded-2xl border">
+              <details className="overflow-hidden rounded-2xl border">
+                <summary className="cursor-pointer bg-muted/20 p-3 text-sm font-semibold">View product item rows ({productSalesSummary.productRows.length})</summary>
                 <div className="flex flex-col gap-1 border-b bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="font-medium">Product item rows</p>
@@ -816,7 +804,7 @@ export function DailySalesInputConsole() {
                     </TableBody>
                   </Table>
                 </div>
-              </div>
+              </details>
             </div>
           ) : null}
 
@@ -837,14 +825,14 @@ export function DailySalesInputConsole() {
 
           <div className="flex flex-col gap-2 rounded-2xl border bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="break-all font-medium">{fileName}</p>
+              <p className="font-medium">Two reports → one daily record</p>
               <p aria-live="polite" role="status" className="text-sm text-muted-foreground">{importStatus}</p>
             </div>
             <div className="flex gap-2">
               <Button disabled={importBusy} onClick={closeImportDialog} type="button" variant="outline">Close</Button>
               <Button disabled={!canStageImport} onClick={() => void stageFeedMeImport()} type="button">
                 <RiUploadCloud2Line className="size-4" />
-                {importBusy ? "Checking…" : "Save report"}
+                {importBusy ? "Checking…" : existingDay ? "Complete daily record" : "Create daily record"}
               </Button>
             </div>
           </div>
@@ -1006,14 +994,13 @@ export function DailySalesInputConsole() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <CardTitle>Daily Sales</CardTitle>
-              <CardDescription>Upload Product Sales and Daily Sales separately. Both link to one record per day.</CardDescription>
+              <CardDescription>Upload both FeedMe reports together to create one record per day.</CardDescription>
             </div>
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
               <Badge className="w-fit" variant="secondary">{syncStatus}</Badge>
-              <Button className="gap-2" variant="outline" data-testid="feedme-header-upload" onClick={() => openImportDialog("product")} type="button">
-                <RiUploadCloud2Line className="size-4" /> Product Sales upload
+              <Button className="gap-2" data-testid="feedme-header-upload" onClick={openImportDialog} type="button">
+                <RiUploadCloud2Line className="size-4" /> Upload daily sales
               </Button>
-              <Button className="gap-2" data-testid="feedme-daily-upload" onClick={() => openImportDialog("daily")} type="button"><RiUploadCloud2Line className="size-4" /> Daily Sales upload</Button>
             </div>
           </div>
         </CardHeader>
