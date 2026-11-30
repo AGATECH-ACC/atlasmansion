@@ -1,6 +1,7 @@
 "use client";
 
 import { RecordActions, RecordDetails } from "@/components/ui/record-actions";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -538,6 +539,7 @@ async function loadAtlantisOutlet(client: BrowserSupabaseClient) {
 }
 
 export function DailySalesInputConsole() {
+  const isMobile = useIsMobile();
   const [rows, setRows] = useState<DailySalesRow[]>([]);
   const [query, setQuery] = useState("");
   const [outletFilter, setOutletFilter] = useState("All");
@@ -1475,8 +1477,8 @@ export function DailySalesInputConsole() {
                 </CardHeader>
                 <CardContent className="grid gap-2 px-4 pb-4">
                   {monthlySalesTrend.length ? (
-                    <ChartContainer className="h-[96px] w-full aspect-auto" config={monthlySalesChartConfig} initialDimension={{ width: 320, height: 96 }}>
-                      <LineChart accessibilityLayer data={monthlySalesTrend} margin={{ left: 4, right: 8, top: 8, bottom: 0 }}>
+                    <ChartContainer aria-label="Daily sales in Malaysian ringgit by day" className="h-[184px] w-full aspect-auto" config={monthlySalesChartConfig} initialDimension={{ width: 320, height: 184 }}>
+                      <LineChart accessibilityLayer data={monthlySalesTrend} margin={{ left: 0, right: 10, top: 12, bottom: 0 }}>
                         <CartesianGrid vertical={false} />
                         <XAxis
                           axisLine={false}
@@ -1486,14 +1488,24 @@ export function DailySalesInputConsole() {
                           tickLine={false}
                           tickMargin={8}
                         />
-                        <YAxis domain={[0, "dataMax + 1"]} hide />
+                        <YAxis
+                          allowDecimals={false}
+                          axisLine={false}
+                          domain={[0, "auto"]}
+                          tickCount={4}
+                          tickFormatter={(value) => money(Number(value))}
+                          tickLine={false}
+                          tickMargin={6}
+                          width={72}
+                        />
                         <ChartTooltip
+                          trigger={isMobile ? "click" : "hover"}
                           content={(
                             <ChartTooltipContent
                               formatter={(value) => (
                                 <div className="flex min-w-36 items-center justify-between gap-4">
                                   <span className="text-muted-foreground">Daily sales</span>
-                                  <span className="font-mono font-medium text-foreground">{money(Number(value))}</span>
+                                  <span className="font-mono font-medium text-foreground">{new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(Number(value))}</span>
                                 </div>
                               )}
                               labelFormatter={(_, payload) => payload[0]?.payload?.date ?? ""}
@@ -1511,9 +1523,10 @@ export function DailySalesInputConsole() {
                       </LineChart>
                     </ChartContainer>
                   ) : (
-                    <div className="grid h-[96px] place-items-center text-sm text-muted-foreground">No daily sales for this month.</div>
+                    <div className="grid h-[184px] place-items-center text-sm text-muted-foreground">No daily sales for this month.</div>
                   )}
                   <p className="text-xs text-muted-foreground">{monthlySalesTrend.length} reporting day{monthlySalesTrend.length === 1 ? "" : "s"}</p>
+                  {monthlySalesTrend.length ? <p className="text-xs text-muted-foreground">{isMobile ? "Tap" : "Hover over"} a point to see its sales amount.</p> : null}
                 </CardContent>
               </Card>
               <MetricCard detail="Payment total mismatch" label="Variance Rows" value={`${periodVarianceRows}`} />
