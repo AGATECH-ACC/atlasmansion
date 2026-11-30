@@ -158,7 +158,7 @@ export function InvoiceRecordDialog({ invoice, customerName, open, startPayment,
   return <>
     <FormDialog open={open && !slip} onClose={() => { if (!busy && !retryRequest) onClose(); else if (retryRequest) setError("Use Retry payment to confirm whether this payment was saved before closing."); }} closeLabel="Close invoice record" title={invoice.invoice_ref} description={`${customerName} · ${invoiceStatus(invoice)}`} widthClassName="max-w-4xl [&_button]:min-h-11">
       <div className="grid min-w-0 gap-5">
-        {error && !formOpen ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
+        {error && (!formOpen || (!canPay && !retryRequest)) ? <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
         {notice ? <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[['Invoice total', Number(invoice.amount)], ['Received', receivedAmount(invoice)], ['Balance due', balance]].map(([label, value]) => <div key={String(label)} className="min-w-0 rounded-2xl border bg-muted/30 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 break-words text-lg font-semibold tabular-nums">{invoiceMoney(Number(value))}</p></div>)}
@@ -172,7 +172,7 @@ export function InvoiceRecordDialog({ invoice, customerName, open, startPayment,
           {document.discount > 0 ? <p className="text-right text-sm">Discount: {invoiceMoney(document.discount)}</p> : null}
           {document.notes ? <p className="whitespace-pre-wrap break-words rounded-xl bg-muted/30 p-3 text-sm">{document.notes}</p> : null}
         </section>
-        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={onPdf}>View PDF</Button>{!busy ? actions : null}</div>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !!retryRequest} onClick={onPdf}>View PDF</Button>{!busy && !retryRequest ? actions : null}</div>
         <section className="grid min-w-0 gap-3 border-t pt-5" aria-label="Invoice payments">
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Payment history</h3>{canPay && !formOpen ? <Button disabled={busy || loading} onClick={beginPayment}>Record payment</Button> : null}</div>
           {invoice.catering_job_id ? <p className="text-sm text-muted-foreground">Payments for this invoice are managed through its <Link className="underline" href="/catering">catering job</Link>.</p> : null}
@@ -188,8 +188,8 @@ export function InvoiceRecordDialog({ invoice, customerName, open, startPayment,
               {payment.slip_path ? <Button className="w-fit max-w-full" variant="outline" disabled={busy} onClick={() => void viewSlip(payment)}>View payment slip</Button> : canWrite ? <label className="grid min-w-0 gap-2 text-sm">Attach payment slip<Input className="h-auto min-h-11 py-2" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void attachSlip(payment,f); }} /></label> : <p className="text-xs text-muted-foreground">No payment slip attached.</p>}
             </article>)}
           </>}
-          <Button className="w-fit" variant="outline" disabled={busy} onClick={() => void load()}>Refresh payment history</Button>
-          {formOpen && canPay ? <form ref={paymentForm} onSubmit={savePayment} className="grid scroll-mt-32 gap-4 rounded-2xl border bg-muted/20 p-4" aria-label="Record invoice payment" noValidate>
+          <Button className="w-fit" variant="outline" disabled={busy || !!retryRequest} onClick={() => void load()}>Refresh payment history</Button>
+          {formOpen && (canPay || !!retryRequest) ? <form ref={paymentForm} onSubmit={savePayment} className="grid scroll-mt-32 gap-4 rounded-2xl border bg-muted/20 p-4" aria-label="Record invoice payment" noValidate>
             <div><h4 className="font-semibold">Record payment received</h4><p className="mt-1 text-sm text-muted-foreground">Enter the amount actually received. Partial payments keep the remaining balance outstanding.</p></div>
             <fieldset disabled={busy || !!retryRequest || loading} className="grid min-w-0 gap-4 sm:grid-cols-2">
               <label className="grid gap-2 text-sm">Amount received (RM)<Input className={inputClass} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} required /></label>
