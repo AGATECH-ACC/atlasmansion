@@ -51,6 +51,7 @@ import {
   SidebarTrigger
 } from "@/components/ui/sidebar";
 import { SidebarNavigationLink } from "@/components/onesystem/sidebar-navigation-link";
+import { MobileNavigation } from "@/components/onesystem/mobile-navigation";
 import { AuthSessionControl } from "@/components/onesystem/auth-session-control";
 import { LiveSupabaseAuthGate } from "@/components/onesystem/live-supabase-auth-gate";
 import { activeClient, navItems } from "@/data/onesystem";
@@ -149,7 +150,7 @@ function getCurrentSection(activeHref: string) {
 
 function AtlasSidebar({ activeHref, eyebrow }: { activeHref: string; eyebrow: string }) {
   return (
-    <Sidebar collapsible="offcanvas" variant="inset">
+    <Sidebar collapsible="offcanvas" variant="inset" hideOnMobile>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -272,7 +273,7 @@ export function OneSystemShell({
     >
       <DeleteConfirmationHost />
       <AtlasSidebar activeHref={activeHref} eyebrow={eyebrow} />
-      <SidebarInset className="relative min-h-svh min-w-0 overflow-x-clip bg-[#f8f3f2]">
+      <SidebarInset className="relative min-h-svh min-w-0 overflow-x-clip bg-[#f8f3f2] pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
         <div aria-hidden="true" className="admin-brand-watermark">
           <Image
             alt=""
@@ -284,8 +285,8 @@ export function OneSystemShell({
           />
         </div>
         <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/88 px-4 backdrop-blur-md sm:px-6">
-          <SidebarTrigger className="-ml-1 size-11 shrink-0" />
-          <Separator className="mr-2 data-vertical:h-4" orientation="vertical" />
+          <SidebarTrigger className="-ml-1 hidden size-11 shrink-0 md:inline-flex" />
+          <Separator className="mr-2 hidden data-vertical:h-4 md:block" orientation="vertical" />
           <Breadcrumb className="min-w-0 flex-1">
             <BreadcrumbList className="flex-nowrap gap-1 overflow-hidden sm:gap-2">
               <BreadcrumbItem>
@@ -313,6 +314,15 @@ export function OneSystemShell({
           <LiveSupabaseAuthGate>{children}</LiveSupabaseAuthGate>
         </div>
       </SidebarInset>
+      <MobileNavigation modules={navItems.map((item) => ({
+        href: item.href,
+        label: item.label,
+        active: isActiveNavItem(item.href, activeHref),
+        children: (moduleChildren[item.href] ?? [{ href: item.href, label: item.label }]).map((child) => ({
+          ...child,
+          active: isActiveChildItem(child.href, activeHref)
+        }))
+      }))} />
     </SidebarProvider>
   );
 }

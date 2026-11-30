@@ -152,6 +152,7 @@ function Sidebar({
   side = "left",
   variant = "sidebar",
   collapsible = "offcanvas",
+  hideOnMobile = false,
   className,
   children,
   dir,
@@ -160,8 +161,11 @@ function Sidebar({
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
+  hideOnMobile?: boolean
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+
+  if (isMobile && hideOnMobile) return null
 
   if (collapsible === "none") {
     return (
