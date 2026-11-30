@@ -5,7 +5,7 @@ import test from "node:test";
 test("finance expenses list uses business-facing copy and no seed reset controls", () => {
   const source = fs.readFileSync("components/onesystem/expense-control-console.tsx", "utf8");
 
-  assert.equal(source.includes("<CardTitle>Expenses list</CardTitle>"), true);
+  assert.equal(source.includes("<CardTitle>Expenses list</CardTitle>"), false);
   assert.equal(source.includes("<CardTitle>Expense CRUD</CardTitle>"), false);
   assert.equal(source.includes("Reset seed"), false);
   assert.equal(source.includes("resetPhase1Records"), false);

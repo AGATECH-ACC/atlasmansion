@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { RiAddLine, RiCheckboxCircleLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileTextLine, RiImageLine, RiSave3Line, RiUploadCloud2Line } from "@remixicon/react";
+import { RiAddLine, RiCheckboxCircleLine, RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileTextLine, RiImageLine, RiMore2Fill, RiSave3Line, RiUploadCloud2Line } from "@remixicon/react";
 import { useEffect, useMemo, useState } from "react";
 
 import { MetricCard } from "@/components/onesystem/app-shell";
 import { FormDialog } from "@/components/onesystem/form-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -157,12 +158,14 @@ function ReceiptPreview({
   expense,
   previewUrl,
   onOpen,
-  actionLabel = "Open receipt"
+  actionLabel = "Open receipt",
+  compact = false
 }: {
   expense: Pick<ExpenseRecord, "id" | "receiptFileName" | "receiptStoragePath" | "receiptUrl">;
   previewUrl?: string;
   onOpen: () => void;
   actionLabel?: string;
+  compact?: boolean;
 }) {
   const fileName = receiptDisplayName(expense);
   const kind = receiptPreviewKind(expense);
@@ -177,8 +180,8 @@ function ReceiptPreview({
   }
 
   return (
-    <div className="flex min-w-36 items-center gap-2.5" data-testid="expense-receipt-thumbnail">
-      <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted/40 shadow-sm">
+    <div className={compact ? "flex min-w-0 flex-1 items-center gap-2" : "flex min-w-36 items-center gap-2.5"} data-testid="expense-receipt-thumbnail">
+      <div className={`relative shrink-0 overflow-hidden rounded-lg border bg-muted/40 shadow-sm ${compact ? "h-14 w-11" : "h-16 w-12"}`}>
         {previewUrl && kind === "image" && !mediaFailed ? (
           // Receipt URLs can be short-lived Supabase links, so a native image is used instead of a configured remote image host.
           // eslint-disable-next-line @next/next/no-img-element
@@ -280,6 +283,11 @@ function moneyWithCents(value: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(value);
+}
+
+function expenseDateLabel(value: string) {
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", year: "numeric" }).format(date);
 }
 
 function numberValue(value: string) {
@@ -1288,26 +1296,21 @@ export function ExpenseControlConsole() {
 
       <section className="grid gap-6">
         <Card className="rounded-[1.75rem]">
-          <CardHeader>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <CardTitle>Expenses list</CardTitle>
-                <CardDescription>Every expense can be created, edited, approved, moved back to draft, or deleted here.</CardDescription>
-              </div>
-              <div className="sm:flex">
-                <Button data-testid="create-expense-button" onClick={openCreateExpense} size="sm">
-                  <RiAddLine data-icon="inline-start" />
-                  Create expense
-                </Button>
-              </div>
-            </div>
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground" aria-live="polite">{filteredExpenses.length} expenses</p>
+            <Button className="ml-auto shrink-0" data-testid="create-expense-button" onClick={openCreateExpense} size="sm">
+              <RiAddLine data-icon="inline-start" />
+              Create expense
+            </Button>
           </CardHeader>
           <CardContent className="grid gap-3">
             {expenseSyncStatus ? <p className="text-sm font-medium text-muted-foreground">{expenseSyncStatus}</p> : null}
             {receiptViewStatus ? <p className="text-sm font-medium text-destructive">{receiptViewStatus}</p> : null}
             <div
-              className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[140px_170px_160px_140px_140px_140px_minmax(170px,1fr)]"
+              className="flex min-w-0 gap-2 overflow-x-auto pb-2 [scrollbar-width:thin] [&>select]:w-[140px] [&>select]:shrink-0 md:grid md:grid-cols-2 md:overflow-visible md:pb-0 md:[&>select]:w-full xl:grid-cols-[140px_170px_160px_140px_140px_140px_minmax(170px,1fr)]"
               data-testid="expense-table-filters"
+              role="group"
+              aria-label="Expense filters; scroll horizontally for more filters on phone"
             >
               <NativeSelect label="Filter expenses by month" onChange={setActiveMonth} value={activeMonth}>
                 <option value="all">All months</option>
@@ -1340,65 +1343,59 @@ export function ExpenseControlConsole() {
               </NativeSelect>
               <Input
                 aria-label="Search expenses"
-                className="h-9"
+                className="order-first h-9 w-40 shrink-0 md:order-none md:w-full"
                 onChange={(event) => setExpenseSearch(event.target.value)}
                 placeholder="Search expense"
                 value={expenseSearch}
               />
             </div>
-            <div className="grid gap-3 md:hidden">
+            <div className="grid gap-3 md:hidden" aria-label="Expense records">
               {filteredExpenses.map((expense) => (
-                <div className="grid gap-3 rounded-2xl bg-muted/50 p-4" key={expense.id}>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <strong>{expense.date} - {expense.category}</strong>
-                      <Badge variant={expense.approved ? "secondary" : "default"}>
-                        {expense.approved ? "P&L approved" : "Draft"}
-                      </Badge>
-                      <Badge variant={expense.paid ? "secondary" : "outline"}>
-                        {expense.paid ? "Paid" : "Unpaid"}
-                      </Badge>
-                      <Badge variant="secondary">{canViewReceipt(expense) ? "Receipt attached" : "Receipt missing"}</Badge>
+                <article className="min-w-0 rounded-2xl border bg-background p-3 shadow-sm" key={expense.id} aria-label={`${expense.date} ${expense.supplier || expense.category} expense`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 pt-1">
+                      <h3 className="break-words text-sm font-semibold leading-5">{expense.supplier || expense.category}</h3>
+                      <time className="mt-1 block text-xs text-muted-foreground" dateTime={expense.date}>{expenseDateLabel(expense.date)}</time>
                     </div>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {expense.supplier || "No supplier"} - {expense.notes || "No notes"}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Company split: {allocationLabel(expense.companyAllocations ?? defaultCompanyAllocations)}
-                    </p>
-                    {expense.receiptFileName || expense.receiptStoragePath ? (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Receipt: {expense.receiptFileName || "Uploaded"}{expense.receiptStoragePath ? ` -> ${expense.receiptStoragePath}` : ""}
-                      </p>
-                    ) : null}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button className="-mr-1 -mt-1 size-11 shrink-0" size="icon" variant="ghost" aria-label={`Actions for ${expense.date} ${expense.supplier || expense.category}`}>
+                          <RiMore2Fill aria-hidden="true" className="size-5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="min-w-52">
+                        <DropdownMenuLabel>Expense actions</DropdownMenuLabel>
+                        <DropdownMenuItem onSelect={() => void togglePayment(expense.id)}><RiCheckboxCircleLine />{expense.paid ? "Mark unpaid" : "Mark paid"}</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void toggleApproval(expense.id)}><RiCheckboxCircleLine />{expense.approved ? "Move to draft" : "Approve for P&L"}</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" onSelect={() => void deleteExpense(expense)}><RiDeleteBinLine />Delete expense</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <span className="text-xl font-semibold">{moneyWithCents(expense.amount)}</span>
-                    <Button onClick={() => openEditExpense(expense)} size="sm" variant="outline">
-                      <RiEditLine data-icon="inline-start" />
-                      Edit
-                    </Button>
-                    <Button onClick={() => void toggleApproval(expense.id)} size="sm" variant="outline">
-                      <RiCheckboxCircleLine data-icon="inline-start" />
-                      {expense.approved ? "Move draft" : "Approve"}
-                    </Button>
-                    <Button onClick={() => void togglePayment(expense.id)} size="sm" variant="outline">
-                      <RiCheckboxCircleLine data-icon="inline-start" />
-                      {expense.paid ? "Mark unpaid" : "Mark paid"}
-                    </Button>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="whitespace-nowrap text-xl font-semibold tabular-nums">{moneyWithCents(expense.amount)}</p>
+                    {expense.supplier ? <span className="rounded-lg bg-muted/60 px-2 py-1 text-xs text-muted-foreground">{expense.category}</span> : null}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Badge variant="outline" className={expense.approved ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-50 text-slate-700"}>{expense.approved ? "P&L approved" : "Draft"}</Badge>
+                    <Badge variant="outline" className={expense.paid ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}>{expense.paid ? "Paid" : "Unpaid"}</Badge>
+                  </div>
+                  <p className="mt-2 break-words text-xs leading-5 text-muted-foreground">{allocationLabel(expense.companyAllocations ?? defaultCompanyAllocations)}</p>
+                  {expense.notes ? <p className="mt-2 whitespace-pre-line break-words text-sm leading-5 text-muted-foreground">{expense.notes}</p> : null}
+                  <div className="mt-3 flex min-w-0 items-center justify-between gap-3 border-t pt-3">
                     {canViewReceipt(expense) ? (
                       <ReceiptPreview
+                        compact
                         expense={expense}
                         onOpen={() => void viewReceipt(expense)}
                         previewUrl={receiptPreviewUrls[expense.id]}
                       />
-                    ) : null}
-                    <Button onClick={() => void deleteExpense(expense)} size="sm" variant="destructive">
-                      <RiDeleteBinLine data-icon="inline-start" />
-                      Delete
+                    ) : <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><RiFileTextLine aria-hidden="true" className="size-4 shrink-0" />No receipt</span>}
+                    <Button className="shrink-0" onClick={() => openEditExpense(expense)} size="sm" variant="outline">
+                      <RiEditLine data-icon="inline-start" />Edit
                     </Button>
                   </div>
-                </div>
+                </article>
               ))}
               {filteredExpenses.length === 0 ? (
                 <div className="rounded-2xl border border-dashed bg-background p-4 text-sm text-muted-foreground">
