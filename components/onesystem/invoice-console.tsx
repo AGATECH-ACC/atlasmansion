@@ -1,13 +1,13 @@
 "use client";
 
-import { RecordActions } from "@/components/ui/record-actions";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 import Link from "next/link";
 import { InvoiceRecordDialog } from "@/components/onesystem/invoice-record-dialog";
 import { receivedAmount } from "@/lib/onesystem/invoice-payments";
 import { InvoicePdfPreview } from "@/components/onesystem/invoice-pdf-preview";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RiAddLine, RiDeleteBinLine, RiDownloadLine, RiFileList3Line } from "@remixicon/react";
+import { RiAddLine, RiDeleteBinLine, RiDownloadLine, RiFileList3Line, RiEyeLine, RiMore2Line, RiFilePdfLine, RiEditLine, RiSendPlaneLine, RiBankCardLine, RiCloseCircleLine } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -215,10 +215,27 @@ export function InvoiceConsole() {
   }
 
   function invoiceActions(invoice: Invoice, detail = false) {
+    const editable = canWrite && canEditInvoice(invoice);
+    const payable = canWrite && !invoice.catering_job_id && ["Issued", "Overdue"].includes(invoiceStatus(invoice));
+    const voidable = canWrite && !["Voided", "Paid"].includes(invoiceStatus(invoice)) && receivedAmount(invoice) === 0;
+    if (!detail) return <div className="flex flex-nowrap items-center justify-end gap-1.5" data-testid="invoice-row-actions">
+      <Button variant="outline" size="sm" className="h-11 shrink-0 gap-2 rounded-xl bg-background px-3 font-medium hover:border-primary/30 hover:bg-primary/5 hover:text-primary md:h-9" disabled={busy} onClick={() => { setError(""); setRecordTarget({ id: invoice.id, payment: false }); }}><RiEyeLine className="size-4" />View record</Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 shrink-0 rounded-xl border border-transparent text-muted-foreground hover:border-border hover:bg-muted/50 data-[state=open]:border-border data-[state=open]:bg-muted/50 md:size-9" aria-label={`Actions for ${invoice.invoice_ref}`} disabled={busy}><RiMore2Line className="size-5" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={6} className="w-56 max-w-[calc(100vw-2rem)] bg-popover p-1.5">
+          <DropdownMenuLabel className="px-3 py-2 text-xs text-muted-foreground">{invoice.invoice_ref}</DropdownMenuLabel>
+          <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => void showPdf(invoice)}><RiFilePdfLine />View PDF</DropdownMenuItem>
+          {editable ? <>
+            <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => openEdit(invoice)}><RiEditLine />Edit invoice</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => void changeStatus(invoice, "issue")}><RiSendPlaneLine />Issue invoice</DropdownMenuItem>
+          </> : null}
+          {payable ? <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => { setError(""); setRecordTarget({ id: invoice.id, payment: true }); }}><RiBankCardLine />Record payment</DropdownMenuItem> : null}
+          {voidable ? <><DropdownMenuSeparator /><DropdownMenuItem className="min-h-11 cursor-pointer text-destructive focus:text-destructive" onSelect={() => { setError(""); setVoidTarget(invoice); }}><RiCloseCircleLine />Void invoice</DropdownMenuItem></> : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>;
     return <>
-      {!detail ? <><Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); setRecordTarget({ id: invoice.id, payment: false }); }}>View record</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => void showPdf(invoice)}>View PDF</Button></> : null}
       {canWrite && canEditInvoice(invoice) ? <><Button variant="outline" size="sm" disabled={busy} onClick={() => openEdit(invoice)}>Edit</Button><Button size="sm" disabled={busy} onClick={() => void changeStatus(invoice, "issue")}>Issue</Button></> : null}
-      {!detail && canWrite && !invoice.catering_job_id && ["Issued", "Overdue"].includes(invoiceStatus(invoice)) ? <Button size="sm" disabled={busy} onClick={() => { setError(""); setRecordTarget({ id: invoice.id, payment: true }); }}>Record payment</Button> : null}
       {canWrite && !["Voided", "Paid"].includes(invoiceStatus(invoice)) && receivedAmount(invoice) === 0 ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setError(""); setVoidTarget(invoice); }}>Void</Button> : null}
     </>;
   }
@@ -254,19 +271,17 @@ export function InvoiceConsole() {
             <p className="text-xs text-muted-foreground">Date {invoice.invoice_date}<br />Due {invoice.due_date || "not set"}</p>
             <p className="text-sm text-muted-foreground">Balance due <span className="font-medium text-foreground tabular-nums">{invoiceMoney(invoiceBalance(invoice))}</span></p>
             {invoice.paid_at ? <p className="text-xs text-muted-foreground">Paid on {paidLabel(invoice)}</p> : null}
-            <div className="border-t pt-3"><RecordActions label={`More actions for ${invoice.invoice_ref}`}>{invoiceActions(invoice)}</RecordActions></div>
+            <div className="border-t pt-3">{invoiceActions(invoice)}</div>
           </article>)}
           {!filtered.length ? <p className="rounded-xl border p-5 text-sm text-muted-foreground">{loading ? "Loading invoices..." : "No invoices match these filters."}</p> : null}
         </div>
         <div className="hidden overflow-x-auto rounded-2xl border md:block">
-          <table className="w-full text-left text-sm"><thead className="bg-muted/40"><tr>{["Invoice", "Customer", "Date / due", "Total", "Balance due", "Status", "Actions"].map(title => <th key={title} className="whitespace-nowrap p-3 font-medium">{title}</th>)}</tr></thead>
-            <tbody>{filtered.map(invoice => <tr key={invoice.id} className="border-t">
-              <td className="p-3 font-medium">{invoice.invoice_ref}</td><td className="p-3">{customerName(invoice)}</td>
+          <table className="w-full text-left text-sm"><thead className="bg-muted/40"><tr>{["Invoice", "Customer", "Date / due", "Total", "Balance due", "Status", "Actions"].map(title => <th key={title} className={`whitespace-nowrap p-3 font-medium ${title === "Actions" ? "text-right" : ""}`}>{title}</th>)}</tr></thead>
+            <tbody>{filtered.map(invoice => <tr key={invoice.id} className="border-t transition-colors hover:bg-muted/20">
+              <td className="whitespace-nowrap p-3 font-medium tabular-nums">{invoice.invoice_ref}</td><td className="p-3">{customerName(invoice)}</td>
               <td className="whitespace-nowrap p-3">{invoice.invoice_date}<div className="text-xs text-muted-foreground">Due {invoice.due_date || "not set"}</div></td>
               <td className="whitespace-nowrap p-3">{invoiceMoney(Number(invoice.amount))}</td><td className="whitespace-nowrap p-3">{invoiceMoney(invoiceBalance(invoice))}</td><td className="p-3"><InvoiceStatusBadge invoice={invoice} />{invoice.source_status ? <p className="mt-1 text-xs text-muted-foreground">Imported: {invoice.source_status}</p> : null}</td>
-              <td className="p-3"><div className="flex flex-wrap gap-2">
-                {invoiceActions(invoice)}
-              </div></td>
+              <td className="w-px whitespace-nowrap p-3">{invoiceActions(invoice)}</td>
             </tr>)}</tbody>
           </table>
           {!filtered.length ? <div className="grid justify-items-center gap-2 p-10 text-center text-sm text-muted-foreground"><RiFileList3Line className="size-8" /><p>{loading ? "Loading invoices..." : invoices.length ? "No invoices match these filters." : "No invoices yet. Create your first customer invoice."}</p></div> : null}
