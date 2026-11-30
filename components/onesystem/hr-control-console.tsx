@@ -617,7 +617,7 @@ async function syncStaff(record: StaffRecord, nextRows: StaffRecord[]) {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-semibold">Staff access list</h3>
+            <h3 id="staff-access" className="scroll-mt-20 font-semibold">Staff access list</h3>
             <p className="text-sm text-muted-foreground">Each staff record can be edited, activated, deactivated or removed from the live roster.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

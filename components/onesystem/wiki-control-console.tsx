@@ -520,7 +520,7 @@ export function WikiControlConsole() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-semibold">Wiki records list</h3>
+            <h3 id="wiki-records" className="scroll-mt-20 font-semibold">Wiki records list</h3>
             <p className="text-sm text-muted-foreground">Every row can be edited, published, approved, archived or deleted from the GUI.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

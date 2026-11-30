@@ -697,7 +697,7 @@ export function MarketingControlConsole() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-semibold">Campaign list</h3>
+            <h3 id="campaigns" className="scroll-mt-20 font-semibold">Campaign list</h3>
             <p className="text-sm text-muted-foreground">Each campaign can be edited, approved, paused, completed or deleted from this GUI.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

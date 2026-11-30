@@ -538,7 +538,8 @@ export function SettingsControlConsole() {
         </div>
       </CardHeader>
       <CardContent className="grid gap-6">
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <section id="business-profile" className="scroll-mt-20 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <h3 className="font-semibold md:col-span-2 xl:col-span-4">Business profile & approvals</h3>
           <Input
             aria-label="Business name"
             onChange={(event) => updateSettings({ ...settings, businessName: event.target.value })}
@@ -577,7 +578,7 @@ export function SettingsControlConsole() {
           </Button>
         </section>
 
-        <section className="grid gap-3">
+        <section id="modules" className="scroll-mt-20 grid gap-3">
           <div>
             <h3 className="font-semibold">Module Toggles</h3>
             <p className="text-sm text-muted-foreground">Saved into client settings as enabled module routes.</p>
@@ -600,7 +601,7 @@ export function SettingsControlConsole() {
           <div className="grid gap-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-semibold">Outlets</h3>
+                <h3 id="outlets" className="scroll-mt-20 font-semibold">Outlets</h3>
                 <p className="text-sm text-muted-foreground">Feeds imports, sales, stock counts and operation routing.</p>
               </div>
               <Button className="gap-2" onClick={openOutletForm} type="button">
@@ -680,7 +681,7 @@ export function SettingsControlConsole() {
           <div className="grid gap-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-semibold">Product Categories</h3>
+                <h3 id="product-categories" className="scroll-mt-20 font-semibold">Product Categories</h3>
                 <p className="text-sm text-muted-foreground">Used by products, production, reporting and import mapping.</p>
               </div>
               <Button className="gap-2" onClick={openCategoryForm} type="button">

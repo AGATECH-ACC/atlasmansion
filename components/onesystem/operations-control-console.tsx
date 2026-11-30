@@ -680,7 +680,7 @@ export function OperationsControlConsole() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-semibold">Daily production board</h3>
+            <h3 id="production-board" className="scroll-mt-20 font-semibold">Daily production board</h3>
             <p className="text-sm text-muted-foreground">Every row can be edited, transferred, reviewed or removed.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

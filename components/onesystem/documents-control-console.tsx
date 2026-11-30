@@ -493,7 +493,7 @@ export function DocumentsControlConsole() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="font-semibold">Document Register</h3>
+            <h3 id="document-register" className="scroll-mt-20 font-semibold">Document Register</h3>
             <p className="text-sm text-muted-foreground">Every row has an owner table, owner record key and storage path.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

@@ -12,6 +12,17 @@ export function LiveSupabaseAuthGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const supabaseReady = hasBrowserSupabaseEnv();
+  const signedIn = Boolean(session);
+
+  // Hash destinations mount only after the session check releases the content.
+  useEffect(() => {
+    if (!ready || !signedIn || !window.location.hash) return;
+    try {
+      document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ block: "start" });
+    } catch {
+      // Ignore malformed URL fragments without interrupting the workspace.
+    }
+  }, [ready, signedIn]);
 
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
