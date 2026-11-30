@@ -3,6 +3,8 @@
 import { RecordActions } from "@/components/ui/record-actions";
 
 import Link from "next/link";
+import { InvoiceRecordDialog } from "@/components/onesystem/invoice-record-dialog";
+import { receivedAmount } from "@/lib/onesystem/invoice-payments";
 import { InvoicePdfPreview } from "@/components/onesystem/invoice-pdf-preview";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RiAddLine, RiDeleteBinLine, RiDownloadLine, RiFileList3Line } from "@remixicon/react";
@@ -57,7 +59,8 @@ export function InvoiceConsole() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [paidTarget, setPaidTarget] = useState<Invoice | null>(null);
+  const [recordTarget, setRecordTarget] = useState<{ id: string; payment: boolean } | null>(null);
+  const [canWrite, setCanWrite] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
@@ -78,12 +81,14 @@ export function InvoiceConsole() {
       if (!client) throw new Error("The invoice service is not configured.");
       const { data: { session } } = await client.auth.getSession();
       if (!session) throw new Error("Sign in to load invoices.");
-      const [invoiceRows, customerRows, productRows, jobRows] = await Promise.all([
+      const [invoiceRows, customerRows, productRows, jobRows, access] = await Promise.all([
         allRows<Invoice>((from, to) => client.from("invoices").select("*").order("invoice_date", { ascending: false }).order("invoice_ref", { ascending: false }).order("id").range(from, to)),
         allRows<Client>((from, to) => client.from("clients").select("*").order("name").order("id").range(from, to)),
         allRows<Product>((from, to) => client.from("products").select("*").eq("active", true).order("name").order("id").range(from, to)),
-        allRows<JobCustomer>((from, to) => client.from("catering_jobs").select("id,client_name,client_id").order("id").range(from, to))
+        allRows<JobCustomer>((from, to) => client.from("catering_jobs").select("id,client_name,client_id").order("id").range(from, to)),
+        client.from("profiles").select("role,active").eq("id", session.user.id).single()
       ]);
+      setCanWrite(!!access.data?.active && ["owner", "manager"].includes(access.data.role));
       setInvoices(invoiceRows); setCustomers(customerRows); setProducts(productRows); setJobs(jobRows);
     } catch (failure) { setError(errorText(failure)); }
     finally { setLoading(false); }
@@ -172,7 +177,7 @@ export function InvoiceConsole() {
     finally { setBusy(false); }
   }
 
-  async function changeStatus(invoice: Invoice, action: "issue" | "paid" | "void") {
+  async function changeStatus(invoice: Invoice, action: "issue" | "void") {
     if (busy) return;
     setBusy(true); setError(""); setMessage("");
     try {
@@ -180,13 +185,13 @@ export function InvoiceConsole() {
       if (!client) throw new Error("The invoice service is unavailable.");
       const now = new Date().toISOString();
       const patch = action === "issue" ? { status: "approved" as const, issued_at: now, balance_due: Number(invoice.amount) }
-        : action === "paid" ? { paid_at: now, balance_due: 0 } : { status: "voided" as const };
+        : { status: "voided" as const };
       const result = await client.from("invoices").update(patch).eq("id", invoice.id).eq("updated_at", invoice.updated_at).select().maybeSingle();
       if (result.error) throw new Error(result.error.message);
       if (!result.data) throw new Error("This invoice changed in another window. Refresh the list and try again.");
       setInvoices(rows => rows.map(row => row.id === invoice.id ? result.data! : row));
-      setVoidTarget(null); setPaidTarget(null);
-      setMessage(`Invoice ${invoice.invoice_ref} ${action === "issue" ? "issued" : action === "paid" ? "marked paid" : "voided"}.`);
+      setVoidTarget(null);
+      setMessage(`Invoice ${invoice.invoice_ref} ${action === "issue" ? "issued" : "voided"}.`);
     } catch (failure) { setError(errorText(failure)); }
     finally { setBusy(false); }
   }
@@ -209,14 +214,15 @@ export function InvoiceConsole() {
     finally { setBusy(false); }
   }
 
-  function invoiceActions(invoice: Invoice) {
+  function invoiceActions(invoice: Invoice, detail = false) {
     return <>
-      <Button variant="outline" size="sm" disabled={busy} onClick={() => void showPdf(invoice)}>View PDF</Button>
-      {canEditInvoice(invoice) ? <><Button variant="outline" size="sm" disabled={busy} onClick={() => openEdit(invoice)}>Edit</Button><Button size="sm" disabled={busy} onClick={() => void changeStatus(invoice, "issue")}>Issue</Button></> : null}
-      {["Issued", "Overdue"].includes(invoiceStatus(invoice)) ? <Button size="sm" disabled={busy} onClick={() => { setError(""); setPaidTarget(invoice); }}>Mark paid</Button> : null}
-      {!["Voided", "Paid"].includes(invoiceStatus(invoice)) ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setError(""); setVoidTarget(invoice); }}>Void</Button> : null}
+      {!detail ? <><Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); setRecordTarget({ id: invoice.id, payment: false }); }}>View record</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => void showPdf(invoice)}>View PDF</Button></> : null}
+      {canWrite && canEditInvoice(invoice) ? <><Button variant="outline" size="sm" disabled={busy} onClick={() => openEdit(invoice)}>Edit</Button><Button size="sm" disabled={busy} onClick={() => void changeStatus(invoice, "issue")}>Issue</Button></> : null}
+      {!detail && canWrite && !invoice.catering_job_id && ["Issued", "Overdue"].includes(invoiceStatus(invoice)) ? <Button size="sm" disabled={busy} onClick={() => { setError(""); setRecordTarget({ id: invoice.id, payment: true }); }}>Record payment</Button> : null}
+      {canWrite && !["Voided", "Paid"].includes(invoiceStatus(invoice)) && receivedAmount(invoice) === 0 ? <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setError(""); setVoidTarget(invoice); }}>Void</Button> : null}
     </>;
   }
+  const recordInvoice = recordTarget ? invoices.find(row => row.id === recordTarget.id) : null;
   const paidLabel = (invoice: Invoice) => invoice.paid_at ? new Intl.DateTimeFormat("en-MY", { dateStyle: "medium", timeZone: "Asia/Kuala_Lumpur" }).format(new Date(invoice.paid_at)) : "";
 
   const feedback = <>{error ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}{message ? <p role="status" className="rounded-xl border bg-muted/30 p-3 text-sm">{message}</p> : null}</>;
@@ -225,13 +231,13 @@ export function InvoiceConsole() {
     <Card className="rounded-[1.75rem]" data-testid="invoice-console">
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <div className="hidden md:block"><CardTitle>Customer invoices</CardTitle><CardDescription className="mt-2">Prepare a draft, review its PDF, then issue it when ready.</CardDescription></div>
-        <Button className="ml-auto min-h-11 shrink-0" disabled={loading || busy} onClick={openCreate}><RiAddLine className="size-4" />Create invoice</Button>
+        <Button className="ml-auto min-h-11 shrink-0" disabled={loading || busy || !canWrite} onClick={openCreate}><RiAddLine className="size-4" />Create invoice</Button>
       </CardHeader>
       <CardContent className="grid gap-5">
         <div className="mobile-metrics grid gap-3 sm:grid-cols-3">
           {[{ title: "Draft invoices", value: totals.draftCount }, { title: "Outstanding", value: invoiceMoney(totals.outstanding) }, { title: "Paid invoices", value: invoiceMoney(totals.paid) }].map(metric => <div key={metric.title} className="rounded-2xl bg-muted/40 p-4"><p className="text-sm text-muted-foreground">{metric.title}</p><p className="mt-1 text-2xl font-semibold">{metric.value}</p></div>)}
         </div>
-        {!formOpen && !preview && !paidTarget && !voidTarget ? feedback : null}
+        {!formOpen && !preview && !recordTarget && !voidTarget ? feedback : null}
         <div className="record-filters flex flex-wrap gap-3" role="group" aria-label="Invoice filters; scroll horizontally for more filters on phone">
           <Input aria-label="Search invoices" placeholder="Search invoice or customer" value={search} onChange={event => setSearch(event.target.value)} className="min-h-11 md:w-full" />
           <select aria-label="Filter invoice customer" className={`${selectClass} sm:w-64`} value={customerFilter} onChange={event => setCustomerFilter(event.target.value)}><option value="all">All customers</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select>
@@ -334,15 +340,7 @@ export function InvoiceConsole() {
         </div> : null}
       </FormDialog>
 
-      <FormDialog open={!!paidTarget} onClose={() => { if (!busy) setPaidTarget(null); }} closeLabel="Cancel payment confirmation" title="Confirm payment received" description={`Invoice ${paidTarget?.invoice_ref ?? ""}`} widthClassName="max-w-lg">
-        <div className="grid gap-4">
-          <p className="text-sm">Confirm that the full outstanding balance has reached your bank or has been received in cash.</p>
-          <p className="rounded-xl bg-muted/40 p-4 text-2xl font-semibold">{paidTarget ? invoiceMoney(invoiceBalance(paidTarget)) : ""}</p>
-          <p className="text-sm text-muted-foreground">This sets the balance to zero and records today's payment confirmation date. For a deposit or partial payment, cancel and ask Finance to record it separately.</p>
-          {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
-          <div className="grid grid-cols-2 gap-2"><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => setPaidTarget(null)}>Cancel</Button><Button className="min-h-11" disabled={busy} onClick={() => { if (paidTarget) void changeStatus(paidTarget, "paid"); }}>{busy ? "Saving..." : "Confirm paid"}</Button></div>
-        </div>
-      </FormDialog>
+      {recordInvoice && recordTarget ? <InvoiceRecordDialog key={recordInvoice.id} invoice={recordInvoice} customerName={customerName(recordInvoice)} open={!preview && !formOpen && !voidTarget} startPayment={recordTarget.payment} canWrite={canWrite} onClose={() => setRecordTarget(null)} onUpdated={updated => setInvoices(rows => rows.map(row => row.id === updated.id ? updated : row))} onPdf={() => void showPdf(recordInvoice)} actions={<>{error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}{invoiceActions(recordInvoice, true)}</>} /> : null}
 
       <FormDialog open={!!voidTarget} onClose={() => { if (!busy) setVoidTarget(null); }} closeLabel="Cancel void" title="Void invoice" description={`Void ${voidTarget?.invoice_ref ?? "this invoice"}? It will remain in the list and no longer count as outstanding.`} widthClassName="max-w-lg">
         {error ? <p role="alert" className="mb-4 text-sm text-red-700">{error}</p> : null}

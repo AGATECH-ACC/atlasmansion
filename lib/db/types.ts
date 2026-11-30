@@ -566,6 +566,14 @@ export type PaymentMilestone = {
   created_at: string;
 };
 
+export type InvoicePayment = {
+  id: string; invoice_id: string; amount: number; payment_date: string;
+  method: string; reference: string; notes: string;
+  balance_before: number; balance_after: number;
+  slip_path: string | null; slip_name: string | null;
+  created_by: string; recorded_by_name: string; created_at: string;
+};
+
 export type Invoice = {
   company_key?: "bakery" | "cafe" | null;
   balance_due?: number | null;
@@ -718,6 +726,7 @@ type AtlasSchema = {
     quotation_items: Table<QuotationItem>;
     payment_milestones: Table<PaymentMilestone>;
     invoices: Table<Invoice>;
+    invoice_payments: Table<InvoicePayment>;
     delivery_tasks: Table<DeliveryTask>;
     inventory_items: Table<InventoryItem>;
     stock_counts: Table<StockCount>;
@@ -739,7 +748,7 @@ type AtlasSchema = {
     company_finance_lines: View<CompanyFinanceLine>;
     company_pnl_monthly: View<CompanyPnlMonthly>;
   };
-  Functions: { import_feedme_daily_pair: { Args: { p_product: Json; p_daily: Json }; Returns: Json }; finance_report: { Args: { p_start: string; p_end: string }; Returns: Json } };
+  Functions: { record_invoice_payment: { Args: { p_id: string; p_invoice_id: string; p_amount: number; p_payment_date: string; p_method: string; p_reference?: string; p_notes?: string; p_slip_path?: string; p_slip_name?: string }; Returns: Json }; import_feedme_daily_pair: { Args: { p_product: Json; p_daily: Json }; Returns: Json }; finance_report: { Args: { p_start: string; p_end: string }; Returns: Json } };
   Enums: {
     app_role: AppRole;
     approval_status: ApprovalStatus;
