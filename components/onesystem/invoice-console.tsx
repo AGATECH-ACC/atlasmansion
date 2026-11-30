@@ -15,7 +15,7 @@ import { FormDialog } from "@/components/onesystem/form-dialog";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { activeClient } from "@/data/onesystem";
 import type { Client, Invoice, Product } from "@/lib/db/types";
-import { invoiceCompanyDetails, blankInvoice, canEditInvoice, invoiceDraftSchema, invoiceMoney, invoicePayload, invoiceStatus, invoiceTotals, invoiceBalance, summarizeInvoices, savedInvoiceDraft, type InvoiceDraft, type InvoiceDocument, type InvoiceItem } from "@/lib/onesystem/invoices";
+import { invoiceCompanyDetails, blankInvoice, suggestInvoiceReference, canEditInvoice, invoiceDraftSchema, invoiceMoney, invoicePayload, invoiceStatus, invoiceTotals, invoiceBalance, summarizeInvoices, savedInvoiceDraft, type InvoiceDraft, type InvoiceDocument, type InvoiceItem } from "@/lib/onesystem/invoices";
 
 const invoiceStatusTones = {
   Paid: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
@@ -109,6 +109,7 @@ export function InvoiceConsole() {
     && `${row.invoice_ref} ${customerName(row)}`.toLowerCase().includes(search.toLowerCase()));
   const totals = summarizeInvoices(filtered);
   const draftTotals = draft ? invoiceTotals(draft.document) : null;
+  const referenceSuggestion = useMemo(() => suggestInvoiceReference(invoices.map(row => row.invoice_ref)), [invoices]);
 
   function updateDocument(patch: Partial<InvoiceDocument>) {
     setDraft(current => current ? { ...current, document: { ...current.document, ...patch } } : null);
@@ -117,7 +118,7 @@ export function InvoiceConsole() {
     if (draft) updateDocument({ items: draft.document.items.map(item => item.id === id ? { ...item, ...patch } : item) });
   }
   function openCreate() {
-    const next = blankInvoice(activeClient.businessName);
+    const next = blankInvoice(activeClient.businessName, invoices.map(row => row.invoice_ref));
     const customer = customers.find(row => row.id === customerFilter);
     if (customer) {
       next.clientId = customer.id;
@@ -143,9 +144,9 @@ export function InvoiceConsole() {
   function addProduct(id: string) {
     const product = products.find(row => row.id === id);
     if (!product || !draft) return;
-    const item = { id: crypto.randomUUID(), description: product.name, quantity: 1, unitPrice: Number(product.default_price ?? 0) };
+    const item = { id: crypto.randomUUID(), description: product.name, details: "", quantity: 1, unitPrice: Number(product.default_price ?? 0) };
     const items = draft.document.items;
-    updateDocument({ items: items.length === 1 && !items[0].description && !items[0].unitPrice ? [item] : [...items, item] });
+    updateDocument({ items: items.length === 1 && !items[0].description && !items[0].details?.trim() && !items[0].unitPrice ? [item] : [...items, item] });
   }
 
   async function saveDraft() {
@@ -272,8 +273,15 @@ export function InvoiceConsole() {
           {feedback}
           <fieldset disabled={busy} className="grid min-w-0 gap-5 disabled:opacity-60">
             <label className="grid gap-2 text-sm font-medium">Invoice company<select className={selectClass} value={draft.companyKey} onChange={event => setDraft({ ...draft, companyKey: event.target.value as "bakery" | "cafe", dueDate: event.target.value === "cafe" ? draft.invoiceDate : draft.dueDate, document: { ...draft.document, ...invoiceCompanyDetails(event.target.value as "bakery" | "cafe") } })}><option value="bakery">Atlas</option><option value="cafe">Atlantis</option></select></label>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <label className="grid gap-2 text-sm font-medium">Invoice number<Input value={draft.invoiceRef} maxLength={80} onChange={event => setDraft({ ...draft, invoiceRef: event.target.value })} /></label>
+            <div className="grid items-start gap-4 sm:grid-cols-3">
+              <div className="grid content-start gap-2">
+                <label className="grid gap-2 text-sm font-medium">Invoice number<Input aria-describedby={!editing ? "invoice-reference-suggestion" : undefined} value={draft.invoiceRef} maxLength={80} onChange={event => setDraft({ ...draft, invoiceRef: event.target.value })} /></label>
+                {!editing ? <div id="invoice-reference-suggestion" className="grid gap-1 text-xs text-muted-foreground">
+                  {referenceSuggestion.previous ? <p>Previous number: <span className="font-medium">{referenceSuggestion.previous}</span></p> : null}
+                  <p>Suggested: <span className="font-medium">{referenceSuggestion.suggested}</span>. You can edit this number.</p>
+                  {draft.invoiceRef !== referenceSuggestion.suggested ? <Button className="w-fit" size="sm" variant="outline" type="button" onClick={() => setDraft({ ...draft, invoiceRef: referenceSuggestion.suggested })}>Use suggested number</Button> : null}
+                </div> : null}
+              </div>
               <label className="grid gap-2 text-sm font-medium">Invoice date<Input type="date" value={draft.invoiceDate} onChange={event => setDraft({ ...draft, invoiceDate: event.target.value })} /></label>
               <label className="grid gap-2 text-sm font-medium">Due date<Input type="date" min={draft.invoiceDate} value={draft.dueDate} onChange={event => setDraft({ ...draft, dueDate: event.target.value })} /></label>
             </div>
@@ -301,13 +309,16 @@ export function InvoiceConsole() {
             </div>
             <section className="grid gap-3">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><h4 className="font-semibold">Invoice items</h4><div className="flex flex-wrap gap-2"><select aria-label="Add catalog product" value="" onChange={event => addProduct(event.target.value)} className={`${selectClass} sm:w-64`}><option value="">Add from product catalog</option>{products.map(product => <option key={product.id} value={product.id}>{product.name} — {invoiceMoney(Number(product.default_price ?? 0))}</option>)}</select><Button type="button" variant="outline" onClick={() => updateDocument({ items: [...draft.document.items, { id: crypto.randomUUID(), description: "", quantity: 1, unitPrice: 0 }] })}><RiAddLine className="size-4" />Custom item</Button></div></div>
-              {draft.document.items.map((item, index) => <div key={item.id} className="grid gap-3 rounded-xl border bg-muted/20 p-3 sm:grid-cols-[minmax(0,1fr)_75px_65px_100px_105px_auto] sm:items-end">
-                <label className="grid gap-2 text-sm">Description<Input aria-label={`Item ${index + 1} description`} value={item.description} onChange={event => updateItem(item.id, { description: event.target.value })} /></label>
+              {draft.document.items.map((item, index) => <div key={item.id} className="grid grid-cols-2 gap-3 rounded-xl border bg-muted/20 p-3 sm:grid-cols-[minmax(0,1fr)_75px_65px_100px_105px_auto] sm:items-start">
+                <div className="col-span-2 grid min-w-0 gap-3 sm:col-span-1">
+                  <label className="grid gap-2 text-sm">Product / service<Input aria-label={`Item ${index + 1} description`} value={item.description} onChange={event => updateItem(item.id, { description: event.target.value })} /></label>
+                  <label className="grid gap-2 text-sm">Description (optional)<Textarea aria-label={`Item ${index + 1} additional description`} rows={2} maxLength={2000} placeholder="Add package details, flavours or special instructions" value={item.details ?? ""} onChange={event => updateItem(item.id, { details: event.target.value })} /></label>
+                </div>
                 <label className="grid gap-2 text-sm">Quantity<Input aria-label={`Item ${index + 1} quantity`} type="number" min="0.001" step="0.001" value={item.quantity} onChange={event => updateItem(item.id, { quantity: Number(event.target.value) })} /></label>
                 <label className="grid gap-2 text-sm">Unit<Input aria-label={`Item ${index + 1} unit`} value={item.unit ?? ""} onChange={event => updateItem(item.id, { unit: event.target.value })} placeholder="pcs" /></label>
                 <label className="grid gap-2 text-sm">Unit price (RM)<Input aria-label={`Item ${index + 1} price`} type="number" min="0" step="0.01" value={item.unitPrice} onChange={event => updateItem(item.id, { unitPrice: Number(event.target.value) })} /></label>
                 <div className="grid gap-2 text-sm"><span>Amount</span><span className="flex h-9 items-center font-medium">{invoiceMoney(draftTotals.lines[index])}</span></div>
-                <Button type="button" aria-label={`Remove item ${index + 1}`} disabled={draft.document.items.length === 1} variant="ghost" size="icon" onClick={() => updateDocument({ items: draft.document.items.filter(row => row.id !== item.id) })}><RiDeleteBinLine className="size-4" /></Button>
+                <Button className="col-start-2 justify-self-end sm:col-start-auto sm:mt-6" type="button" aria-label={`Remove item ${index + 1}`} disabled={draft.document.items.length === 1} variant="ghost" size="icon" onClick={() => updateDocument({ items: draft.document.items.filter(row => row.id !== item.id) })}><RiDeleteBinLine className="size-4" /></Button>
               </div>)}
             </section>
             <div className="grid gap-5 sm:grid-cols-[1fr_280px]">

@@ -120,7 +120,7 @@ export async function createInvoicePdf(input: InvoiceDraft, status = "Draft", fo
   }
   tableHeader();
   input.document.items.forEach((item, index) => {
-    const lines = wrap(item.description, 282, 10);
+    const lines = wrap([item.description, item.details?.trim()].filter(Boolean).join("\n"), 282, 10);
     const units = item.unit ? wrap(item.unit, 45, 9) : [];
     const height = Math.max(34, (Math.max(lines.length, units.length + 1)) * 15 + 22);
     if (y - Math.min(height, 650) < 65) { nextPage(); tableHeader(); }

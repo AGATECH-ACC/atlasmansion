@@ -19,6 +19,7 @@ export const invoiceDocumentSchema = z.object({
   items: z.array(z.object({
     id: z.string().min(1),
     description: z.string().trim().min(1, "Enter a description for every item.").max(1000),
+    details: z.string().trim().max(2000, "Use up to 2,000 characters for an item description.").optional(),
     unit: z.string().trim().max(30).optional(),
     quantity: z.number().finite().positive("Quantity must be greater than zero.").max(100_000).refine(n => Math.abs(n * 1000 - Math.round(n * 1000)) < 0.00001, "Use up to 3 decimal places for quantity."),
     unitPrice: moneyNumber.refine(n => Math.abs(n * 100 - Math.round(n * 100)) < 0.00001, "Use up to 2 decimal places for prices.")
@@ -94,9 +95,29 @@ export function invoiceCompanyDetails(company: "bakery" | "cafe") {
   } : { businessName: "Atlas Maison", businessDetails: "", paymentTerms: "", notes: "", paymentDetails: "" };
 }
 
-export function blankInvoice(businessName: string): InvoiceDraft {
+// Continue the existing INV-number series across both companies. Custom references
+// and the old date/UUID format do not belong to that series. Include voided drafts
+// too so a previously used number is never suggested again.
+export function suggestInvoiceReference(references: readonly string[]) {
+  let highest = BigInt(0);
+  let width = 6;
+  let previous: string | null = null;
+  for (const reference of references) {
+    const match = reference.trim().match(/^INV-(\d+)$/i);
+    if (!match) continue;
+    const value = BigInt(match[1]);
+    if (value > highest || (value === highest && (!previous || match[1].length > width))) {
+      highest = value;
+      width = Math.max(6, match[1].length);
+      previous = reference.trim();
+    }
+  }
+  return { previous, suggested: `INV-${String(highest + BigInt(1)).padStart(width, "0")}` };
+}
+
+export function blankInvoice(businessName: string, references: readonly string[] = []): InvoiceDraft {
   return {
-    invoiceRef: `INV-${malaysiaToday().replaceAll("-", "")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+    invoiceRef: suggestInvoiceReference(references).suggested,
     companyKey: "bakery", clientId: "", invoiceDate: malaysiaToday(), dueDate: "",
     document: { version: 1, businessName, businessDetails: "", billTo: { name: "", company: "", email: "", phone: "", address: "" },
       items: [{ id: crypto.randomUUID(), description: "", quantity: 1, unitPrice: 0 }], discount: 0, notes: "", paymentDetails: "" }

@@ -105,3 +105,39 @@ test('invoice terms and item units survive saving, and issuer bank defaults stay
   assert.match(invoices.invoiceCompanyDetails('cafe').paymentDetails,/324-807-8136/);
   assert.equal(invoices.invoiceCompanyDetails('bakery').paymentDetails,'');
 });
+
+test('invoice reference suggestion continues the existing sequence without reusing gaps', () => {
+  assert.deepEqual(invoices.suggestInvoiceReference(['INV-000055','INV-000002','INV-000057','INV-000056']), {previous:'INV-000057',suggested:'INV-000058'});
+  assert.deepEqual(invoices.suggestInvoiceReference([]), {previous:null,suggested:'INV-000001'});
+  assert.deepEqual(invoices.suggestInvoiceReference(['INV-20261130-ABCD1234','CLIENT-999999','INV-000057']), {previous:'INV-000057',suggested:'INV-000058'});
+  assert.equal(invoices.suggestInvoiceReference(['INV-999999']).suggested,'INV-1000000');
+  assert.equal(invoices.suggestInvoiceReference(['INV-00000057']).suggested,'INV-00000058');
+});
+test('new invoice suggests a number but editable custom and saved references remain intact', () => {
+  const fresh = invoices.blankInvoice('Atlas Maison',['INV-000057']);
+  assert.equal(fresh.invoiceRef,'INV-000058');
+  const edited = {...draft(),invoiceRef:'CLIENT-REF-123'};
+  assert.equal(invoicePayload(edited).invoice_ref,'CLIENT-REF-123');
+  assert.equal(savedInvoiceDraft({...invoicePayload(edited),id:'saved'}).invoiceRef,'CLIENT-REF-123');
+});
+
+test('per-item descriptions survive saving and reopening without changing names or totals', () => {
+  const d=draft();d.document.items[0].details='Chocolate filling\nPack each piece separately.';
+  const payload=invoicePayload(d);const reopened=savedInvoiceDraft({...payload,id:'saved'});
+  assert.equal(reopened.document.items[0].details,'Chocolate filling\nPack each piece separately.');
+  assert.equal(reopened.document.items[0].description,d.document.items[0].description);
+  assert.equal(payload.amount,525);assert.equal(reopened.document.items[1].details,undefined);
+  d.document.items[0].details='x'.repeat(2001);assert.equal(invoiceDraftSchema.safeParse(d).success,false);
+});
+test('long per-item descriptions are included in paginated PDFs', async () => {
+  const { createInvoicePdf }=load('lib/onesystem/invoice-pdf.ts',{'@/lib/onesystem/invoices':invoices});
+  const font=new Uint8Array(readFileSync('public/fonts/NotoSansSC-Invoice.ttf'));
+  const d=draft();d.document.items[0].details='Chocolate filling\nPack each piece separately.\n无坚果';
+  const normal=new Uint8Array(await (await createInvoicePdf(d,'Draft',font)).arrayBuffer());
+  assert.equal((await PDFDocument.load(normal)).getPageCount(),1);
+  if(process.env.INVOICE_DETAILS_OUTPUT) writeFileSync(process.env.INVOICE_DETAILS_OUTPUT,normal);
+  d.document.items[0].details=Array.from({length:90},(_,i)=>`Detail line ${i+1}`).join('\n');
+  const long=new Uint8Array(await (await createInvoicePdf(d,'Draft',font)).arrayBuffer());
+  assert.ok((await PDFDocument.load(long)).getPageCount()>=3);
+  if(process.env.INVOICE_DETAILS_OUTPUT) writeFileSync(process.env.INVOICE_DETAILS_OUTPUT.replace('.pdf','-long.pdf'),long);
+});
