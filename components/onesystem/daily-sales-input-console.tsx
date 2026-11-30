@@ -874,12 +874,12 @@ export function DailySalesInputConsole() {
               </div>
               <div className="mobile-metrics grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-2xl border bg-background p-3">
-                  <p className="text-xs text-muted-foreground">Daily total</p>
-                  <p className="text-xl font-semibold">{displayMoney(selectedDailyRow.totalSales)}</p>
+                  <p className="text-xs text-muted-foreground">Daily total (RM)</p>
+                  <p className="text-base font-semibold sm:text-xl">{selectedDailyRow.totalSales.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                 </div>
                 <div className="rounded-2xl border bg-background p-3">
-                  <p className="text-xs text-muted-foreground">Payment total</p>
-                  <p className="text-xl font-semibold">{selectedDailyRow.paymentVerified ? displayMoney(paymentTotal(selectedDailyRow)) : "Not verified"}</p>
+                  <p className="text-xs text-muted-foreground">Payment total (RM)</p>
+                  <p className="text-base font-semibold sm:text-xl">{selectedDailyRow.paymentVerified ? paymentTotal(selectedDailyRow).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "Not verified"}</p>
                 </div>
                 <div className="rounded-2xl border bg-background p-3">
                   <p className="text-xs text-muted-foreground">Variance</p>
