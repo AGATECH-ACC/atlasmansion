@@ -59,3 +59,65 @@ test('one daily record requires matching product and daily reports',()=>{
  assert.match(checkFeedMeReportPair({...product,unmatchedProducts:[{}]},daily),/Product Catalog/);
  assert.match(checkFeedMeReportPair(product,{...daily,end:'2026-10-02'}),/one business day/);
 });
+
+function decemberFixture(day, modern = false) {
+ const values = day === '04' ? [19,19,693,-3.4,0,0,0,0,0,689.6,150.6,258,281] : [21,21,1240,-15,0,0,0,0,0,1225,155,413,657];
+ const rows = [['Daily sales'],[`Date: ${day}/12/2026 - ${day}/12/2026`],['Time: 00:00 - 23:59'],['Merchant: Atlantis Bakehouse'],[],[],[...head],['','',...values],[`${day}/12/2026`,'Atlantis Bakehouse',...values]];
+ return modern ? rows.map((row,index)=>index>=6?row.filter((_,col)=>col!==6&&col!==7):row) : rows;
+}
+
+test('December exports with and without SST/SC parse to one day and retain exact payments', async()=>{
+ for (const [day,modern,total,cash,card,duitnow] of [['04',false,689.6,150.6,258,281],['05',true,1225,155,413,657]]) {
+  const report=await parseFeedMeDailyWorkbook(asFile(decemberFixture(day,modern)));
+  assert.equal(report.rows.length,1);assert.equal(report.totalSales,total);
+  const row=report.rows[0];assert.equal(row.date,`2026-12-${day}`);
+  assert.deepEqual([row.cash,row.card,row.duitnow],[cash,card,duitnow]);
+  assert.equal(Object.hasOwn(row.raw_data,'sst'),!modern);assert.equal(Object.hasOwn(row.raw_data,'sc'),!modern);
+ }
+});
+test('optional charges are still included when present, and present columns can be reordered',()=>{
+ const f=decemberFixture('05');
+ for (const i of [7,8]) {f[i][6]=10;f[i][7]=5;f[i][11]=1240;f[i][14]=672;}
+ assert.equal(parseFeedMeDailyRows(f).totalSales,1240);
+ // Move Gross within the financial headings without changing its meaning.
+ for(const i of [6,7,8]) {const [gross]=f[i].splice(4,1);f[i].splice(8,0,gross);}
+ assert.equal(parseFeedMeDailyRows(f).rows[0].duitnow,672);
+ f[7][8]=1241;assert.throws(()=>parseFeedMeDailyRows(f),/summary mismatch for gross/);
+});
+test('new layout retains payment, summary, merchant, date and duplicate protections',()=>{
+ const cases=[
+  [f=>{f[8][10]=156},/payments do not reconcile.*RM 1226.00.*RM 1225.00/],
+  [f=>{f[7][10]=156},/summary mismatch for cash/],
+  [f=>{f[8][4]=1241},/totals do not reconcile.*RM 1226.00.*RM 1225.00/],
+  [f=>{f[8][1]='Other merchant'},/Merchant/],
+  [f=>{f[8][0]='06\/12\/2026'},/outside the report date range/],
+  [f=>{f.push([...f[8]])},/Duplicate daily row/],
+  [f=>{f[8][10]=-1},/Negative cash/],
+  [f=>{f[8][10]=155.001},/Invalid amount/],
+  [f=>{f.pop()},/No dated daily rows/]
+ ];
+ for(const [mutate,message] of cases){const f=decemberFixture('05',true);mutate(f);assert.throws(()=>parseFeedMeDailyRows(f),message);}
+});
+test('changed headings get actionable diagnostics instead of being called product reports',()=>{
+ for(const [column,missing] of [[0,'time'],[4,'gross'],[9,'nett']]) {
+  const f=decemberFixture('05',true);f[6][column]='Changed heading';
+  assert.throws(()=>parseFeedMeDailyRows(f),new RegExp(`missing required columns: ${missing}`));
+ }
+ const f=decemberFixture('05',true);f[6]=['Unrecognisable layout'];
+ assert.throws(()=>parseFeedMeDailyRows(f),/column headings could not be recognised.*send the file for review/);
+ const duplicated=decemberFixture('05',true);duplicated[6].push('CASH');
+ assert.throws(()=>parseFeedMeDailyRows(duplicated),/duplicate columns: cash/);
+ const unknown=decemberFixture('05',true);for(const i of [6,7,8])unknown[i].splice(9,0,i===6?'New fee':1);
+ assert.throws(()=>parseFeedMeDailyRows(unknown),/Unrecognised Daily Sales columns before Nett: new fee/);
+ const noPayments=decemberFixture('05',true).map((row,i)=>i>=6?row.slice(0,10):row);
+ assert.throws(()=>parseFeedMeDailyRows(noPayments),/missing payment method columns/);
+});
+test('header whitespace is normalised, and new layouts still require the matching product report',()=>{
+ const f=decemberFixture('05',true);f[6]=f[6].map(name=>` ${name.replaceAll(' ','\u00a0\n ')} `);
+ const daily=parseFeedMeDailyRows(f);assert.equal(daily.rows[0].card,413);
+ const {checkFeedMeReportPair}=load('feedme-report-pair');
+ const product={merchant:'Atlantis Bakehouse',businessDate:'2026-12-05',totalSales:1225,totalMatches:true,productRows:[{}],unmatchedProducts:[]};
+ assert.equal(checkFeedMeReportPair(product,daily),null);
+ assert.match(checkFeedMeReportPair({...product,totalSales:1224},daily),/totals must match/);
+ assert.match(checkFeedMeReportPair({...product,businessDate:'2026-12-04'},daily),/same business date/);
+});

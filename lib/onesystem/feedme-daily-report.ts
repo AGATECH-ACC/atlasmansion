@@ -53,20 +53,38 @@ function cents(value: unknown, label: string): number {
 
 export function parseFeedMeDailyRows(sheet: unknown[][]): FeedMeDailyReport {
   const header = feedMeReportHeader(sheet);
-  const index = sheet.findIndex(row => row.some(cell => String(cell).trim().toLowerCase() === "time") && row.some(cell => String(cell).trim().toLowerCase() === "nett"));
-  if (index < 0) throw new Error("This is not a FeedMe Daily Sales report. Use Product Sales upload for product reports.");
-  const columns = sheet[index].map(cell => String(cell ?? "").trim().toLowerCase());
-  if (new Set(columns.filter(Boolean)).size !== columns.filter(Boolean).length) throw new Error("Duplicate columns in Daily Sales report.");
-  for (const name of ["time", "name", "qty", "pax", "gross", "discount", "sst", "sc", "other charge", "delivery fee", "rounding", "nett"]) {
-    if (!columns.includes(name)) throw new Error(`Daily Sales report is missing the ${name} column.`);
-  }
+  const normalize = (value: unknown) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  const headings = sheet.map(row => row.map(normalize));
+  const required = ["time", "name", "qty", "pax", "gross", "discount", "other charge", "delivery fee", "rounding", "nett"];
+  const charges = ["gross", "discount", "sst", "sc", "other charge", "delivery fee", "rounding"];
+  const known = new Set([...required, "sst", "sc"]);
+  const index = headings.findIndex(row => row.includes("time") && row.includes("nett"));
+  // Report recognition and missing-column diagnostics are different failures.
+  // Do not label a changed Daily Sales layout as a Product Sales report.
+  const candidate = index >= 0 ? index : headings.findIndex(row =>
+    ["time", "name", "gross", "nett"].filter(name => row.includes(name)).length >= 2);
+  const isProduct = headings.some(row => row.includes("product sales")) || headings.some(row =>
+    row.includes("category") && row.includes("name") && (row.includes("bill discount") || row.includes("item discount")));
+  if (index < 0 && isProduct) throw new Error("This file contains Product Sales. Select it in the Product Sales upload field, and export a Daily Sales report for this field.");
+  if (candidate < 0) throw new Error("Daily Sales column headings could not be recognised. Expected Time, Name, Gross and Nett. Export FeedMe Daily Sales as Excel with its original headings; if the format changed, send the file for review. No sales have been saved.");
+  const columns = headings[candidate];
+  const duplicates = [...new Set(columns.filter((name, i) => name && columns.indexOf(name) !== i))];
+  if (duplicates.length) throw new Error(`Daily Sales has duplicate columns: ${duplicates.join(", ")}. Export the report again without editing its headings.`);
+  const missing = required.filter(name => !columns.includes(name));
+  if (missing.length) throw new Error(`Daily Sales is missing required columns: ${missing.join(", ")}. SST and SC are optional; other required headings must be present. Export the original Daily Sales report or send this layout for review. No sales have been saved.`);
   const nettIndex = columns.indexOf("nett");
+  const unexpected = columns.filter((name, i) => name && i < nettIndex && !known.has(name));
+  if (unexpected.length) throw new Error(`Unrecognised Daily Sales columns before Nett: ${unexpected.join(", ")}. This layout needs review so charges are not mistaken for payment methods. No sales have been saved.`);
+  if (columns.some((name, i) => i > nettIndex && known.has(name))) throw new Error("Daily Sales financial columns must appear before the payment methods after Nett. Export the original report or send this changed layout for review.");
   const tenderColumns = columns.map((name, i) => ({ name, i })).filter(({ name, i }) => name && i > nettIndex);
-  if (!tenderColumns.length) throw new Error("Daily Sales report has no payment method columns.");
+  if (!tenderColumns.length) throw new Error("Daily Sales is missing payment method columns after Nett (for example CASH, CREDIT CARD or DUIT NOW). Export the report with its payment breakdown. No sales have been saved.");
+  // FeedMe exports both the original layout and a layout omitting SST / SC.
+  // Absent optional charges contribute zero to reconciliation, but remain absent
+  // in raw_data so the source is never misrepresented as reporting those fields.
   const rows: FeedMeDailyReportRow[] = [];
   const summaries: unknown[][] = [];
   const seen = new Set<string>();
-  for (let i = index + 1; i < sheet.length; i++) {
+  for (let i = candidate + 1; i < sheet.length; i++) {
     const raw = sheet[i];
     if (!raw.some(cell => cell !== "" && cell != null)) continue;
     const get = (name: string) => raw[columns.indexOf(name)];
@@ -81,8 +99,8 @@ export function parseFeedMeDailyRows(sheet: unknown[][]): FeedMeDailyReport {
     if (String(get("name") ?? "").trim().toLowerCase() !== header.merchant.toLowerCase()) throw new Error(`Merchant on ${date} does not match ${header.merchant}.`);
     const total = cents(get("nett"), "nett");
     if (total < 0) throw new Error(`Negative daily sales on ${date} require manual review.`);
-    const expected = ["gross", "discount", "sst", "sc", "other charge", "delivery fee", "rounding"].reduce((sum, name) => sum + cents(get(name), name), 0);
-    if (expected !== total) throw new Error(`Gross, discounts and charges do not reconcile to nett on ${date}.`);
+    const expected = charges.reduce((sum, name) => sum + cents(get(name), name), 0);
+    if (expected !== total) throw new Error(`Daily Sales totals do not reconcile on ${date}: gross, discounts and charges total RM ${(expected / 100).toFixed(2)}, but Nett is RM ${(total / 100).toFixed(2)}. Check the export's discounts and charges. No sales have been saved.`);
     const payments = { cash: 0, card: 0, tng: 0, duitnow: 0, other: 0 };
     for (const { name, i: col } of tenderColumns) {
       const normalized = name.replace(/[^a-z0-9]/g, "");
@@ -91,7 +109,8 @@ export function parseFeedMeDailyRows(sheet: unknown[][]): FeedMeDailyReport {
       if (amount < 0) throw new Error(`Negative ${name} on ${date} requires manual review.`);
       payments[key] += amount;
     }
-    if (Object.values(payments).reduce((sum, amount) => sum + amount, 0) !== total) throw new Error(`Payment methods do not add up to nett on ${date}.`);
+    const paymentTotal = Object.values(payments).reduce((sum, amount) => sum + amount, 0);
+    if (paymentTotal !== total) throw new Error(`Daily Sales payments do not reconcile on ${date}: payment methods total RM ${(paymentTotal / 100).toFixed(2)}, but Nett is RM ${(total / 100).toFixed(2)}. Check the payment breakdown. No sales have been saved.`);
     rows.push({ date, total_sales: total / 100, cash: payments.cash / 100, card: payments.card / 100, tng: payments.tng / 100, duitnow: payments.duitnow / 100, other: payments.other / 100, source_row_number: i + 1,
       raw_data: Object.fromEntries(columns.filter(Boolean).map(name => [name, get(name) instanceof Date ? feedMeDate(get(name)) : String(get(name) ?? "")])) });
   }
@@ -99,9 +118,10 @@ export function parseFeedMeDailyRows(sheet: unknown[][]): FeedMeDailyReport {
   // The undated summary is a checksum, never another sale. Check every financial column.
   if (summaries.length > 1) throw new Error("Multiple summary rows found. Export a single merchant report.");
   if (summaries.length) {
-    for (const name of columns.slice(columns.indexOf("gross")).filter(Boolean)) {
+    for (const name of [...charges.filter(name => columns.includes(name)), "nett", ...tenderColumns.map(column => column.name)]) {
       const total = rows.reduce((sum, row) => sum + cents(row.raw_data[name], name), 0);
-      if (total !== cents(summaries[0][columns.indexOf(name)], name)) throw new Error(`Daily rows do not match the report summary for ${name}.`);
+      const summaryTotal = cents(summaries[0][columns.indexOf(name)], name);
+      if (total !== summaryTotal) throw new Error(`Daily Sales summary mismatch for ${name}: dated rows total RM ${(total / 100).toFixed(2)}, but the summary is RM ${(summaryTotal / 100).toFixed(2)}. Export the report again; the summary is not an extra sale. No sales have been saved.`);
     }
   }
   return { ...header, rows, totalSales: rows.reduce((sum, row) => sum + Math.round(row.total_sales * 100), 0) / 100 };
@@ -109,7 +129,9 @@ export function parseFeedMeDailyRows(sheet: unknown[][]): FeedMeDailyReport {
 
 export async function parseFeedMeDailyWorkbook(file: { arrayBuffer(): Promise<ArrayBuffer> }): Promise<FeedMeDailyReport> {
   const XLSX = await import("xlsx");
-  const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+  let workbook: ReturnType<typeof XLSX.read>;
+  try { workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true }); }
+  catch { throw new Error("This Excel file could not be opened. Export Daily Sales again as XLSX or XLS; changing the filename extension does not convert a file."); }
   if (workbook.SheetNames.length !== 1) throw new Error("Upload a single-sheet FeedMe Daily Sales export.");
   return parseFeedMeDailyRows(XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], { header: 1, blankrows: true, defval: "" }));
 }
