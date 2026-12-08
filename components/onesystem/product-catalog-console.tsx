@@ -176,6 +176,7 @@ export function ProductCatalogConsole() {
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
+  const [showAllProducts, setShowAllProducts] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState(hasBrowserSupabaseEnv() ? "Supabase product catalog sync ready" : "Local product catalog active");
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -249,9 +250,11 @@ export function ProductCatalogConsole() {
 
   const categories = useMemo(() => productCategories(rows), [rows]);
   const filteredRows = useMemo(() => {
-    const filtered = categoryFilter === "All" ? rows : rows.filter((product) => product.category === categoryFilter);
+    const filtered = rows.filter((product) =>
+      (showAllProducts || product.active) && (categoryFilter === "All" || product.category === categoryFilter)
+    );
     return filterProductCatalog(filtered, query);
-  }, [categoryFilter, query, rows]);
+  }, [categoryFilter, query, rows, showAllProducts]);
   const activeProducts = rows.filter((product) => product.active).length;
   const cateringProducts = rows.filter((product) => product.category === "Catering" || product.category === "Gift Box" || product.category === "Whole Cake").length;
 
@@ -605,10 +608,24 @@ export function ProductCatalogConsole() {
               <Button className="gap-2" onClick={openCreateProduct} type="button"><RiAddLine className="size-4" /> Add product</Button>
             </div>
             <div className="record-filters flex gap-2">
+              <div className="w-40 shrink-0 [&>select]:max-sm:min-h-11">
               <NativeSelect label="Product category filter" onChange={setCategoryFilter} value={categoryFilter}>
               <option value="All">All categories</option>
               {categories.map((category) => <option key={category} value={category}>{category}</option>)}
             </NativeSelect>
+              </div>
+              <button
+                aria-checked={showAllProducts}
+                className="flex min-h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                onClick={() => setShowAllProducts((current) => !current)}
+                role="switch"
+                type="button"
+              >
+                <span aria-hidden="true" className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${showAllProducts ? "bg-primary" : "bg-muted-foreground/30"}`}>
+                  <span className={`size-4 rounded-full bg-white shadow-sm transition-transform ${showAllProducts ? "translate-x-4" : "translate-x-0"}`} />
+                </span>
+                Show all products
+              </button>
               <Input aria-label="Search product catalog" className="h-9 sm:w-72" onChange={(event) => setQuery(event.target.value)} placeholder="Search products" value={query} />
             </div>
           </div>
@@ -616,6 +633,9 @@ export function ProductCatalogConsole() {
 
 
 
+        <p aria-live="polite" className="text-sm text-muted-foreground">
+          Showing {filteredRows.length} {showAllProducts ? "products (active and inactive)" : "active products"}
+        </p>
         <div className="record-list rounded-2xl border bg-background">
           <Table>
             <TableHeader>
@@ -630,6 +650,13 @@ export function ProductCatalogConsole() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {filteredRows.length === 0 && (
+                <TableRow>
+                  <TableCell className="py-8 text-center text-muted-foreground" colSpan={7}>
+                    No {showAllProducts ? "products" : "active products"} match your filters.
+                  </TableCell>
+                </TableRow>
+              )}
               {filteredRows.map((product) => (
                 <TableRow key={productCatalogKey(product)}>
                   <TableCell>
